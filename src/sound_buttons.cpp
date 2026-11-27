@@ -1,4 +1,5 @@
 #include <Arduino.h>
+#include <Adafruit_NeoPixel.h>
 #include <string.h>
 
 namespace {
@@ -15,6 +16,20 @@ constexpr uint8_t button_count = preset_button_offset + row_count;
 constexpr unsigned long debounce_ms = 25;
 constexpr char hello[] = "HELLO DJ_POLTORASHKA 1";
 constexpr uint8_t max_line_length = 192;
+constexpr uint8_t led_data_pin = 2;
+constexpr uint8_t perimeter_led_count = 8;
+constexpr uint8_t rgb_components = 3;
+constexpr uint8_t frame_component_count = (perimeter_led_count + button_count) * rgb_components;
+constexpr unsigned long serial_idle_us = 2000;
+
+// SW numbers in physical order from DIN.
+constexpr uint8_t button_led_order[button_count] = {
+  13, 14, 15, 16,
+  12, 11, 10, 9,
+   8,  6,  4, 2,
+   7,  5,  3, 1,
+};
+Adafruit_NeoPixel button_leds(button_count, led_data_pin, NEO_GRB + NEO_KHZ800);
 
 uint16_t raw_buttons = 0;
 uint16_t stable_buttons = 0;
@@ -23,6 +38,8 @@ bool session_started = false;
 char serial_line[max_line_length + 1];
 uint8_t serial_length = 0;
 bool discard_line = false;
+bool led_update_pending = false;
+unsigned long last_serial_byte_at = 0;
 
 uint16_t scan_buttons() {
   uint16_t buttons = 0;
@@ -82,6 +99,64 @@ void update_buttons() {
   }
 }
 
+int8_t hex_value(char digit) {
+  if (digit >= '0' && digit <= '9') {
+    return digit - '0';
+  }
+  if (digit >= 'A' && digit <= 'F') {
+    return digit - 'A' + 10;
+  }
+  if (digit >= 'a' && digit <= 'f') {
+    return digit - 'a' + 10;
+  }
+  return -1;
+}
+
+void receive_led_frame(const char* field) {
+  const char* colors = field;
+  uint8_t brightness = 0;
+  while (*colors >= '0' && *colors <= '9') {
+    const uint16_t value = brightness * 10u + (*colors - '0');
+    if (value > 50) {
+      return;
+    }
+    brightness = value;
+    ++colors;
+  }
+  if (colors == field || *colors != ' ' || strlen(colors + 1) != 2u * frame_component_count) {
+    return;
+  }
+  ++colors;
+
+  // Match Python's round() for exact half values in the protocol.
+  const uint16_t scaled = 255u * brightness;
+  uint8_t limit = scaled / 100u;
+  const uint8_t remainder = scaled % 100u;
+  if (remainder > 50 || (remainder == 50 && limit % 2u != 0)) {
+    ++limit;
+  }
+
+  uint8_t rgb[frame_component_count];
+  for (uint8_t component = 0; component < frame_component_count; ++component) {
+    const int8_t high = hex_value(colors[2u * component]);
+    const int8_t low = hex_value(colors[2u * component + 1]);
+    if (high < 0 || low < 0) {
+      return;
+    }
+    const uint8_t value = high * 16 + low;
+    if (value > limit) {
+      return;
+    }
+    rgb[component] = value;
+  }
+
+  for (uint8_t pixel = 0; pixel < button_count; ++pixel) {
+    const uint8_t component = (perimeter_led_count + button_led_order[pixel] - 1) * rgb_components;
+    button_leds.setPixelColor(pixel, rgb[component], rgb[component + 1], rgb[component + 2]);
+  }
+  led_update_pending = true;
+}
+
 void handle_line(const char* line) {
   if (strcmp(line, hello) == 0) {
     session_started = true;
@@ -90,7 +165,14 @@ void handle_line(const char* line) {
     return;
   }
 
-  if (!session_started || strncmp(line, "PING ", 5) != 0 || line[5] == '\0') {
+  if (!session_started) {
+    return;
+  }
+  if (strncmp(line, "LEDS ", 5) == 0) {
+    receive_led_frame(line + 5);
+    return;
+  }
+  if (strncmp(line, "PING ", 5) != 0 || line[5] == '\0') {
     return;
   }
 
@@ -111,6 +193,7 @@ void handle_line(const char* line) {
 void receive_serial() {
   while (Serial.available() > 0) {
     const char value = static_cast<char>(Serial.read());
+    last_serial_byte_at = micros();
     if (value == '\n') {
       if (!discard_line) {
         if (serial_length > 0 && serial_line[serial_length - 1] == '\r') {
@@ -142,6 +225,8 @@ void setup() {
   pinMode(mute_column_pin, INPUT_PULLUP);
   pinMode(preset_column_pin, INPUT_PULLUP);
   raw_buttons = stable_buttons = scan_buttons();
+  button_leds.begin();
+  button_leds.show();
   Serial.begin(115200);
   Serial.println(hello);
 }
@@ -149,4 +234,9 @@ void setup() {
 void loop() {
   update_buttons();
   receive_serial();
+  // Pixel updates temporarily disable interrupts, so wait for a gap in serial traffic.
+  if (led_update_pending && micros() - last_serial_byte_at >= serial_idle_us) {
+    button_leds.show();
+    led_update_pending = false;
+  }
 }
