@@ -6,10 +6,12 @@ namespace {
 constexpr uint8_t row_pins[] = {8, 7, 6, 3};
 constexpr uint8_t sound_column_pins[] = {10, 9};
 constexpr uint8_t mute_column_pin = 5;
+constexpr uint8_t preset_column_pin = 4;
 constexpr uint8_t row_count = sizeof(row_pins);
 constexpr uint8_t sound_column_count = sizeof(sound_column_pins);
 constexpr uint8_t sound_button_count = row_count * sound_column_count;
-constexpr uint8_t button_count = sound_button_count + row_count;
+constexpr uint8_t preset_button_offset = sound_button_count + row_count;
+constexpr uint8_t button_count = preset_button_offset + row_count;
 constexpr unsigned long debounce_ms = 25;
 constexpr char hello[] = "HELLO DJ_POLTORASHKA 1";
 constexpr uint8_t max_line_length = 192;
@@ -34,6 +36,11 @@ uint16_t scan_buttons() {
     }
     if (digitalRead(mute_column_pin) == LOW) {
       buttons |= 1u << (sound_button_count + row);
+    }
+    if (digitalRead(preset_column_pin) == LOW) {
+      // The top preset button is on the last scanned row.
+      const uint8_t preset_index = row_count - 1 - row;
+      buttons |= 1u << (preset_button_offset + preset_index);
     }
     pinMode(row_pins[row], INPUT);
   }
@@ -133,6 +140,7 @@ void setup() {
     pinMode(pin, INPUT_PULLUP);
   }
   pinMode(mute_column_pin, INPUT_PULLUP);
+  pinMode(preset_column_pin, INPUT_PULLUP);
   raw_buttons = stable_buttons = scan_buttons();
   Serial.begin(115200);
   Serial.println(hello);
