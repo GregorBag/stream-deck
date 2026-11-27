@@ -1,4 +1,4 @@
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QPoint, Qt
 from PySide6.QtWidgets import (
     QCheckBox,
     QLabel,
@@ -57,6 +57,27 @@ def test_simulator_builds_all_physical_controls(qtbot: QtBot) -> None:
     assert len(widgets_with_prefix(simulator.widget, "simulator_sound_")) == 8
     assert len(widgets_with_prefix(simulator.widget, "simulator_preset_")) == 4
     assert simulator.widget.findChild(QCheckBox, "simulator_pause") is not None
+
+
+def test_simulator_sound_matrix_matches_the_board(qtbot: QtBot) -> None:
+    simulator = PanelSimulator(lambda event: None)
+    qtbot.addWidget(simulator.widget)
+    simulator.widget.resize(1100, 700)
+    simulator.widget.show()
+
+    sounds = simulator.widget.findChild(QWidget, "simulator_sounds_container")
+    slider = simulator.widget.findChild(QSlider, "simulator_slider_0")
+    assert sounds.geometry().right() < slider.mapTo(simulator.widget, QPoint()).x()
+    grid = sounds.layout()
+    assert [
+        [grid.itemAtPosition(row, column).widget().objectName() for column in range(2)]
+        for row in range(4)
+    ] == [
+        ["simulator_sound_6", "simulator_sound_1"],
+        ["simulator_sound_4", "simulator_sound_3"],
+        ["simulator_sound_2", "simulator_sound_5"],
+        ["simulator_sound_0", "simulator_sound_7"],
+    ]
 
 
 def test_render_updates_controls_without_emitting_events(qtbot: QtBot) -> None:

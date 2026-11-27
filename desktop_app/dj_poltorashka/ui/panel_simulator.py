@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QPushButton,
     QProgressBar,
+    QSizePolicy,
     QSlider,
     QVBoxLayout,
     QWidget,
@@ -27,6 +28,7 @@ from dj_poltorashka.panel.events import (
 )
 from dj_poltorashka.ui.theme import accent_color, create_volume_indicator, make_icon, set_accent
 from dj_poltorashka.ui.fader_scale import FaderScale
+from dj_poltorashka.ui.panel_layout import SOUND_BUTTON_ORDER
 
 
 class PanelSimulator:
@@ -108,9 +110,8 @@ class PanelSimulator:
                     MutePressed(channel_index)
                 )
             )
-        root_layout.addWidget(channels_container, 1)
-
         sounds_container = QWidget()
+        sounds_container.setObjectName("simulator_sounds_container")
         sounds_layout = QGridLayout(sounds_container)
         sounds_layout.setContentsMargins(0, 0, 0, 0)
         sounds_layout.setSpacing(10)
@@ -119,6 +120,8 @@ class PanelSimulator:
             button = QPushButton(f"Кнопка {index + 1}")
             button.setObjectName(f"simulator_sound_{index}")
             button.setProperty("role", "pad")
+            button.setMinimumWidth(100)
+            button.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Expanding)
             set_accent(button, index)
             button.setIcon(make_icon("music", accent_color(index), 22))
             button.clicked.connect(
@@ -126,9 +129,15 @@ class PanelSimulator:
                     button_index
                 )
             )
-            sounds_layout.addWidget(button, index // 4, index % 4)
             self._sound_buttons.append(button)
-        root_layout.addWidget(sounds_container)
+        for position, index in enumerate(SOUND_BUTTON_ORDER):
+            row, column = divmod(position, 2)
+            sounds_layout.addWidget(self._sound_buttons[index], row, column)
+
+        controls_layout = QHBoxLayout()
+        controls_layout.addWidget(sounds_container, 1)
+        controls_layout.addWidget(channels_container, 3)
+        root_layout.addLayout(controls_layout, 1)
 
         presets_container = QWidget()
         presets_layout = QHBoxLayout(presets_container)

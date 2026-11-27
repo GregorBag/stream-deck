@@ -9,6 +9,7 @@ Rectangle {
     color: "#090d20"
     property var channels: []
     property var sounds: []
+    property var sound_button_order: []
     property var presets: []
     property var icons: ({})
     property int render_revision: 0
@@ -49,7 +50,7 @@ Rectangle {
         id: scroll
         anchors.fill: parent
         clip: true
-        contentWidth: Math.max(1050, availableWidth)
+        contentWidth: Math.max(1242, availableWidth)
         contentHeight: Math.max(660, presets_column.implicitHeight + 36, availableHeight)
         ScrollBar.horizontal.policy: contentWidth > availableWidth ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff
         ScrollBar.vertical.policy: contentHeight > availableHeight ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff
@@ -62,7 +63,10 @@ Rectangle {
                 anchors.bottomMargin: 12
                 spacing: 16
                 ColumnLayout {
-                    Layout.fillWidth: true; Layout.fillHeight: true; spacing: 12
+                    Layout.fillWidth: true; Layout.fillHeight: true
+                    Layout.maximumHeight: Math.max(660, scroll.availableHeight - 12)
+                    Layout.alignment: Qt.AlignTop
+                    spacing: 12
                     RowLayout {
                         Layout.fillWidth: true
                         ColumnLayout {
@@ -73,40 +77,51 @@ Rectangle {
                         NeonButton { objectName: "save_preset_button"; text: "Сохранить в пресет"; icon_url: screen.icons.save || ""; primary: true; accent: "#39d9f4"; onClicked: screen.save_preset_requested() }
                     }
                     RowLayout {
-                        objectName: "channels_container"
                         Layout.fillWidth: true; Layout.fillHeight: true; spacing: 12
-                        Repeater {
-                            model: 4
-                            ChannelCard {
-                                required property int index
-                                channel_index: index
-                                channel: screen.channels[index] || null
-                                page: screen
-                                Layout.fillWidth: true
-                                Layout.fillHeight: true
-                                Layout.minimumWidth: 170
+                        GridLayout {
+                            objectName: "sounds_container"
+                            columns: 2; rowSpacing: 10; columnSpacing: 10
+                            Layout.fillWidth: true; Layout.fillHeight: true
+                            Layout.minimumWidth: 306
+                            Layout.preferredWidth: 346
+                            Layout.maximumWidth: 346
+                            Repeater {
+                                model: screen.sound_button_order
+                                SoundPad {
+                                    required property int modelData
+                                    sound_index: modelData
+                                    sound: screen.sounds[modelData] || null
+                                    page: screen
+                                    Layout.fillWidth: true
+                                    Layout.fillHeight: true
+                                    Layout.preferredWidth: 168
+                                    Layout.preferredHeight: 78
+                                }
                             }
                         }
-                    }
-                    GridLayout {
-                        objectName: "sounds_container"
-                        columns: 4; rowSpacing: 10; columnSpacing: 12
-                        Layout.fillWidth: true
-                        Repeater {
-                            model: 8
-                            SoundPad {
-                                required property int index
-                                sound_index: index
-                                sound: screen.sounds[index] || null
-                                page: screen
-                                Layout.fillWidth: true
-                                Layout.preferredHeight: 78
+                        RowLayout {
+                            objectName: "channels_container"
+                            Layout.fillWidth: true; Layout.fillHeight: true; spacing: 12
+                            Repeater {
+                                model: 4
+                                ChannelCard {
+                                    required property int index
+                                    channel_index: index
+                                    channel: screen.channels[index] || null
+                                    page: screen
+                                    Layout.fillWidth: true
+                                    Layout.fillHeight: true
+                                    Layout.minimumWidth: 160
+                                }
                             }
                         }
                     }
                 }
                 Rectangle {
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 220
                     Layout.preferredWidth: 302
+                    Layout.maximumWidth: 302
                     Layout.fillHeight: true
                     radius: 8; color: "#0c1225"; border.color: "#2c3859"
                     ColumnLayout {

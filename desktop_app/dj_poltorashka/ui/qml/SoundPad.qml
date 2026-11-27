@@ -16,7 +16,11 @@ Rectangle {
     }
     Rectangle { x: 10; y: 0; width: parent.width - 20; height: 2; color: pad.accent; opacity: 0.65 }
     ColumnLayout {
-        anchors.fill: parent; anchors.margins: 10; spacing: 8
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.verticalCenter: parent.verticalCenter
+        anchors.margins: 10
+        spacing: 8
         RowLayout {
             Text { objectName: "sound_name_" + pad.sound_index; Layout.fillWidth: true; text: pad.sound ? pad.sound.name : "Пусто"; color: "#e4eaff"; font.pixelSize: 14; font.bold: true; elide: Text.ElideRight }
             Image { source: pad.page.icons.music || ""; sourceSize.width: 18; sourceSize.height: 18; Layout.preferredWidth: 18; Layout.preferredHeight: 18 }
@@ -27,8 +31,8 @@ Rectangle {
                 objectName: "sound_import_" + pad.sound_index
                 Layout.fillWidth: true
                 implicitHeight: 30
-                text: pad.sound && pad.sound.assigned ? "Заменить" : "Импортировать"
-                icon_url: pad.page.icons.plus || ""
+                text: pad.sound && pad.sound.assigned ? "Заменить" : "Добавить"
+                icon_url: width >= 104 ? (pad.page.icons.plus || "") : ""
                 onClicked: pad.page.sound_import_requested(pad.sound_index)
             }
             NeonButton {

@@ -14,6 +14,7 @@ from dj_poltorashka.audio.models import ChannelAudioUpdate
 from dj_poltorashka.audio.routing_models import AudioRoutingStatus
 from dj_poltorashka.configuration.defaults import create_default_stored_configuration
 from dj_poltorashka.configuration.models import StoredConfiguration
+from dj_poltorashka.ui.panel_layout import SOUND_BUTTON_ORDER
 from dj_poltorashka.ui.theme import asset_path, icon_svg
 
 if TYPE_CHECKING:
@@ -33,6 +34,7 @@ class ConfigurationView:
             self.widget_.deleteLater()
             raise RuntimeError(f"Не удалось загрузить QML: {message}")
         self.root_ = self.widget_.rootObject()
+        self.root_.setProperty("sound_button_order", list(SOUND_BUTTON_ORDER))
         self.root_.setProperty("background_url", QUrl.fromLocalFile(str(asset_path("synthwave_grid.svg"))))
         icons = {
             name: self._icon_url(name)

@@ -40,6 +40,26 @@ def test_render_does_not_emit_commands(qtbot):
     assert recorder.calls == []
 
 
+def test_sound_matrix_matches_the_board_and_keeps_slot_actions(qtbot):
+    view, recorder = make_view(qtbot)
+    root = view.widget.rootObject()
+    channels = find_item(root, "channels_container")
+    positions = []
+    expected_slots = (6, 1, 4, 3, 2, 5, 0, 7)
+
+    for slot in expected_slots:
+        pad = find_item(root, f"sound_button_{slot}")
+        origin = pad.mapToScene(QPointF(0, 0))
+        positions.append((origin.y(), origin.x()))
+        assert origin.x() + pad.width() <= channels.mapToScene(QPointF(0, 0)).x()
+        click_item(qtbot, view.widget, find_item(root, f"sound_import_{slot}"))
+
+    assert positions == sorted(positions)
+    assert len({y for y, _ in positions}) == 4
+    assert len({x for _, x in positions}) == 2
+    assert recorder.calls == [("sound_import", slot) for slot in expected_slots]
+
+
 @pytest.mark.parametrize("name, expected", [
     ("application_button_2", ("application", 2)),
     ("mute_button_1", ("mute", 1)),
@@ -125,7 +145,7 @@ def test_silent_render_restores_fader_and_readout_after_user_change(qtbot):
     assert recorder.calls == [("volume", 1, 0.0)]
 
 
-@pytest.mark.parametrize("start, target", [("sound_import_3", "sound_import_4"), ("preset_load_0", "preset_edit_0")])
+@pytest.mark.parametrize("start, target", [("sound_import_5", "sound_import_0"), ("preset_load_0", "preset_edit_0")])
 def test_keyboard_focus_scrolls_into_view_in_small_window(qtbot, start, target):
     view, _ = make_view(qtbot)
     view.widget.resize(852, 470)
