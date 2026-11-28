@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from dj_poltorashka.build_rules import (
+from application.build_rules import (
     filter_windows_binaries,
     verify_windows_bundle,
 )

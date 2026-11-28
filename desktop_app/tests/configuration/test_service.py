@@ -1,14 +1,14 @@
 import pytest
 
-from dj_poltorashka.configuration.models import (
+from application.configuration.models import (
     MixerChannelConfig,
     PanelConfiguration,
     PresetConfig,
     SoundButtonConfig,
     StoredConfiguration,
 )
-from dj_poltorashka.configuration.service import ConfigurationService
-from dj_poltorashka.configuration.workspace import ConfigurationWorkspace
+from application.configuration.service import ConfigurationService
+from application.configuration.workspace import ConfigurationWorkspace
 
 
 class InMemoryRepository:

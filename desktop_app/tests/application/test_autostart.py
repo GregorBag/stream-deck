@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from dj_poltorashka.application.autostart import (
+from application.desktop.autostart import (
     RegistryOperations,
     WindowsAutostart,
     build_background_command,
@@ -64,7 +64,7 @@ def test_packaged_background_command_supports_cyrillic_path() -> None:
     assert command == (
         '"C:\\Каталог с пробелами\\DJ Poltorashka.exe" --background'
     )
-    assert "-m dj_poltorashka" not in command
+    assert "-m application" not in command
 
 
 def test_source_background_command_runs_module_without_console() -> None:
@@ -75,7 +75,7 @@ def test_source_background_command_runs_module_without_console() -> None:
 
     assert command == (
         '"C:\\Program Files\\Python\\pythonw.exe" '
-        "-m dj_poltorashka --background"
+        "-m application --background"
     )
 
 

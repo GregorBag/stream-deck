@@ -6,9 +6,9 @@ from threading import Event, Timer
 from PySide6.QtCore import QThread
 from pytestqt.qtbot import QtBot
 
-from dj_poltorashka.audio.models import ChannelAudioUpdate
-from dj_poltorashka.audio.worker import AudioCoordinator
-from dj_poltorashka.configuration.models import (
+from application.audio.models import ChannelAudioUpdate
+from application.audio.worker import AudioCoordinator
+from application.configuration.models import (
     MixerChannelConfig,
     PanelConfiguration,
     SoundButtonConfig,

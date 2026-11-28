@@ -2,7 +2,7 @@ from dataclasses import replace
 
 import pytest
 
-from dj_poltorashka.panel.lighting import (
+from panel.host.lighting import (
     LightingSettings, LightingSettingsRepository, RgbColor,
 )
 
@@ -45,7 +45,7 @@ def test_settings_persist_separately_and_preserve_corrupt_original(tmp_path):
 
 
 def test_failed_atomic_write_preserves_previous_file(tmp_path, monkeypatch):
-    import dj_poltorashka.panel.lighting as module
+    import panel.host.lighting as module
     path = tmp_path / "lighting.json"
     repository = LightingSettingsRepository(path)
     repository.save(LightingSettings())

@@ -1,7 +1,7 @@
 import pytest
 
-from dj_poltorashka.panel.event_router import PanelEventRouter
-from dj_poltorashka.panel.events import (
+from panel.host.event_router import PanelEventRouter
+from panel.host.events import (
     MutePressed,
     PanelPauseChanged,
     PresetPressed,

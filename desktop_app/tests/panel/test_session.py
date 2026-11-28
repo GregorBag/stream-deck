@@ -2,10 +2,10 @@ from dataclasses import replace
 
 import pytest
 
-from dj_poltorashka.panel.events import MutePressed, PresetPressed, SoundPressed
-from dj_poltorashka.panel.protocol import Hello, LedUpdate, PanelState, Ping, Pong, encode_message
-from dj_poltorashka.panel.session import PanelSession
-from dj_poltorashka.panel.simulation import PanelSimulation
+from panel.host.events import MutePressed, PresetPressed, SoundPressed
+from panel.host.protocol import Hello, LedUpdate, PanelState, Ping, Pong, encode_message
+from panel.host.session import PanelSession
+from panel.simulator.simulation import PanelSimulation
 
 
 def update():
@@ -233,7 +233,7 @@ def test_one_way_loss_stops_host_then_board_detects_missing_pings():
 
 
 def test_simulated_buttons_route_through_existing_application_router():
-    from dj_poltorashka.panel.event_router import PanelEventRouter
+    from panel.host.event_router import PanelEventRouter
     calls = []
     router = PanelEventRouter(
         set_volume=lambda index, value: calls.append(("volume", index, value)),

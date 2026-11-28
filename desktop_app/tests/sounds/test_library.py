@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from dj_poltorashka.sounds.library import SoundLibrary
+from application.sounds.library import SoundLibrary
 
 
 def write_sound(path: Path, contents: bytes = b"sound-data") -> Path:

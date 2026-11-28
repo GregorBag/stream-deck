@@ -1,9 +1,9 @@
 from dataclasses import replace
 
-from dj_poltorashka.panel.connection import PanelConnection
-from dj_poltorashka.panel.events import PresetPressed
-from dj_poltorashka.panel.protocol import LedUpdate
-from dj_poltorashka.panel.transport import EmulatedPanelTransport
+from panel.host.connection import PanelConnection
+from panel.host.events import PresetPressed
+from panel.host.protocol import LedUpdate
+from panel.host.transport import EmulatedPanelTransport
 
 
 class RecordingTransport(EmulatedPanelTransport):

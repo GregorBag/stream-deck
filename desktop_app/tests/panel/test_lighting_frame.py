@@ -1,9 +1,9 @@
 from dataclasses import replace
 
-from dj_poltorashka.configuration.defaults import create_default_stored_configuration
-from dj_poltorashka.configuration.models import PresetConfig
-from dj_poltorashka.panel.lighting import LightingSettings, RgbColor
-from dj_poltorashka.panel.lighting_frame import build_lighting_frame
+from application.configuration.defaults import create_default_stored_configuration
+from application.configuration.models import PresetConfig
+from panel.host.lighting import LightingSettings, RgbColor
+from panel.host.lighting_frame import build_lighting_frame
 
 
 def test_disconnection_blinks_only_perimeter_at_one_hertz():

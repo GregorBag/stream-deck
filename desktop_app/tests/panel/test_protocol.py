@@ -3,7 +3,7 @@ import random
 
 import pytest
 
-from dj_poltorashka.panel.protocol import (
+from panel.host.protocol import (
     MAX_LINE_BYTES, Hello, LedUpdate, LightingUpdateTracker, PanelState,
     Ping, Pong, StreamDecoder, decode_line, encode_message,
 )

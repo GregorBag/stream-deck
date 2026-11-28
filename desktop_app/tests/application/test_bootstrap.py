@@ -5,11 +5,11 @@ from PySide6.QtCore import QCoreApplication
 from PySide6.QtWidgets import QLabel, QMessageBox, QSlider
 from pytestqt.qtbot import QtBot
 
-import dj_poltorashka.application.bootstrap as bootstrap
-from dj_poltorashka.configuration.defaults import (
+import application.bootstrap as bootstrap
+from application.configuration.defaults import (
     create_default_stored_configuration,
 )
-from dj_poltorashka.configuration.repository import ConfigurationPaths
+from application.configuration.repository import ConfigurationPaths
 
 
 class RecordingAudioBackend:

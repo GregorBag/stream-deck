@@ -2,14 +2,14 @@ from dataclasses import FrozenInstanceError, replace
 
 import pytest
 
-from dj_poltorashka.audio.models import (
+from application.audio.models import (
     AudioMemberState,
     AudioTarget,
     AudioTargetSnapshot,
     ChannelAudioUpdate,
 )
-from dj_poltorashka.audio.service import AudioService, UnavailableAudioBackend
-from dj_poltorashka.configuration.models import (
+from application.audio.service import AudioService, UnavailableAudioBackend
+from application.configuration.models import (
     MixerChannelConfig,
     PanelConfiguration,
     SoundButtonConfig,

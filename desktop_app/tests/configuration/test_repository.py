@@ -2,14 +2,14 @@ from pathlib import Path
 
 import pytest
 
-import dj_poltorashka.configuration.repository as repository_module
-from dj_poltorashka.configuration.models import (
+import application.configuration.repository as repository_module
+from application.configuration.models import (
     MixerChannelConfig,
     PanelConfiguration,
     SoundButtonConfig,
     StoredConfiguration,
 )
-from dj_poltorashka.configuration.repository import (
+from application.configuration.repository import (
     ConfigurationPaths,
     ConfigurationRepository,
 )
@@ -141,8 +141,8 @@ def test_successful_save_leaves_no_temporary_file(tmp_path: Path) -> None:
 def test_legacy_file_migrates_and_persists_fourth_preset(tmp_path: Path) -> None:
     import json
     from dataclasses import replace
-    from dj_poltorashka.configuration.codec import encode_stored_configuration
-    from dj_poltorashka.configuration.models import PresetConfig
+    from application.configuration.codec import encode_stored_configuration
+    from application.configuration.models import PresetConfig
 
     stored = make_stored_configuration(0.7)
     first = PresetConfig("Первый", stored.active)

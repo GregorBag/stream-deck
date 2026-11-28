@@ -2,8 +2,8 @@ import pytest
 from PySide6.QtWidgets import QSystemTrayIcon
 from pytestqt.qtbot import QtBot
 
-from dj_poltorashka.audio.routing_models import AudioRoutingStatus
-from dj_poltorashka.ui.tray_controller import TrayController, TrayCallbacks
+from application.audio.routing_models import AudioRoutingStatus
+from application.desktop.ui.tray_controller import TrayController, TrayCallbacks
 
 
 class CallbackRecorder:

@@ -1,7 +1,7 @@
 import pytest
 from PySide6.QtWidgets import QApplication
 
-from dj_poltorashka.ui.theme import make_icon
+from application.desktop.ui.theme import make_icon
 
 
 @pytest.mark.parametrize("name", ("speaker", "microphone"))

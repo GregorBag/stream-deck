@@ -1,9 +1,9 @@
 from PySide6.QtWidgets import QComboBox, QGroupBox, QLabel, QSlider
 from pytestqt.qtbot import QtBot
 
-from dj_poltorashka.audio.routing_models import AudioDeviceDescriptor, AudioRoutingStatus
-from dj_poltorashka.audio.routing_settings import AudioRoutingSettings
-from dj_poltorashka.ui.settings_dialog import SettingsDialog
+from application.audio.routing_models import AudioDeviceDescriptor, AudioRoutingStatus
+from application.audio.routing_settings import AudioRoutingSettings
+from application.desktop.ui.settings_dialog import SettingsDialog
 
 
 class FakeController:
@@ -159,8 +159,8 @@ def test_failed_gain_change_restores_slider_and_readout(qtbot: QtBot, monkeypatc
 
 def make_lighting_dialog(qtbot, tmp_path):
     from types import SimpleNamespace
-    from dj_poltorashka.application.settings_controller import SettingsController
-    from dj_poltorashka.panel.lighting import LightingSettingsRepository
+    from application.controllers.settings_controller import SettingsController
+    from panel.host.lighting import LightingSettingsRepository
     repository = LightingSettingsRepository(tmp_path / "lighting.json")
     controller = SettingsController(SimpleNamespace(is_enabled=lambda: False), lighting_repository=repository)
     errors = []
@@ -172,7 +172,7 @@ def make_lighting_dialog(qtbot, tmp_path):
 
 def test_rgb_controls_save_three_mute_colors_and_brightness(qtbot, tmp_path):
     from PySide6.QtWidgets import QLineEdit, QPushButton
-    from dj_poltorashka.panel.lighting import RgbColor
+    from panel.host.lighting import RgbColor
     dialog, controller, repository, errors = make_lighting_dialog(qtbot, tmp_path)
     slider = dialog.widget.findChild(QSlider, "lighting_brightness_slider")
     assert slider.maximum() == 50
@@ -192,7 +192,7 @@ def test_rgb_controls_save_three_mute_colors_and_brightness(qtbot, tmp_path):
 
 def test_invalid_rgb_does_not_save_partial_settings(qtbot, tmp_path):
     from PySide6.QtWidgets import QLineEdit, QPushButton
-    from dj_poltorashka.panel.lighting import LightingSettings
+    from panel.host.lighting import LightingSettings
     dialog, controller, repository, errors = make_lighting_dialog(qtbot, tmp_path)
     dialog.widget.findChild(QLineEdit, "lighting_mute_active").setText("#112233")
     dialog.widget.findChild(QLineEdit, "lighting_mute_muted").setText("#GG0000")
@@ -205,7 +205,7 @@ def test_invalid_rgb_does_not_save_partial_settings(qtbot, tmp_path):
 def test_palette_selection_updates_rgb_field_without_saving(qtbot, tmp_path, monkeypatch):
     from PySide6.QtGui import QColor
     from PySide6.QtWidgets import QColorDialog, QLineEdit, QPushButton
-    from dj_poltorashka.panel.lighting import LightingSettings
+    from panel.host.lighting import LightingSettings
     dialog, controller, repository, errors = make_lighting_dialog(qtbot, tmp_path)
     calls = []
     def choose(initial, parent, title):
@@ -233,7 +233,7 @@ def test_cancelling_palette_preserves_input(qtbot, tmp_path, monkeypatch):
 
 def test_failed_lighting_save_preserves_controller_state_and_input(qtbot, tmp_path, monkeypatch):
     from PySide6.QtWidgets import QLineEdit, QPushButton
-    from dj_poltorashka.panel.lighting import LightingSettings
+    from panel.host.lighting import LightingSettings
     dialog, controller, repository, errors = make_lighting_dialog(qtbot, tmp_path)
     def fail(settings):
         raise OSError("write failed")
@@ -250,9 +250,9 @@ def test_failed_lighting_save_preserves_controller_state_and_input(qtbot, tmp_pa
 def test_port_refresh_preserves_pending_color_input_and_missing_selection(qtbot, tmp_path):
     from types import SimpleNamespace
     from PySide6.QtWidgets import QLineEdit, QPushButton
-    from dj_poltorashka.application.settings_controller import SettingsController
-    from dj_poltorashka.panel.connection import PanelConnectionStatus
-    from dj_poltorashka.panel.transport import PanelPort
+    from application.controllers.settings_controller import SettingsController
+    from panel.host.connection import PanelConnectionStatus
+    from panel.host.transport import PanelPort
     selected = []
     panel = SimpleNamespace(
         ports=(PanelPort("COM3", "USB"),), selected_port=None,

@@ -1,7 +1,7 @@
 from PySide6.QtWidgets import QApplication
 from pytestqt.qtbot import QtBot
 
-from dj_poltorashka.ui.elided_label import ElidedLabel
+from application.desktop.ui.elided_label import ElidedLabel
 
 
 def test_elision_recomputes_after_shrinking_and_expanding(qtbot: QtBot) -> None:

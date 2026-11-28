@@ -5,13 +5,13 @@ from pathlib import Path
 from PyInstaller.utils.hooks import collect_data_files, collect_submodules
 from PySide6.QtCore import QLibraryInfo
 
-from dj_poltorashka.build_rules import filter_windows_binaries
+from application.build_rules import filter_windows_binaries
 
 
 project_root = Path(SPECPATH).parent
-entry_point = project_root / "dj_poltorashka" / "__main__.py"
+entry_point = project_root / "application" / "__main__.py"
 
-datas = collect_data_files("dj_poltorashka.ui", includes=["assets/*", "qml/*.qml"])
+datas = collect_data_files("application.desktop.ui", includes=["assets/*", "qml/*.qml"])
 binaries = []
 hidden_imports = collect_submodules("pycaw")
 hidden_imports.extend(
@@ -37,7 +37,7 @@ analysis = Analysis(
     binaries=binaries,
     datas=datas,
     hiddenimports=hidden_imports,
-    hookspath=[],
+    hookspath=[str(Path(SPECPATH) / "hooks")],
     hooksconfig={},
     runtime_hooks=[],
     excludes=[],

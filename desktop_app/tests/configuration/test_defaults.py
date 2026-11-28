@@ -1,7 +1,7 @@
-from dj_poltorashka.configuration.defaults import (
+from application.configuration.defaults import (
     create_default_stored_configuration,
 )
-from dj_poltorashka.configuration.models import SoundButtonConfig
+from application.configuration.models import SoundButtonConfig
 
 
 def test_default_configuration_has_expected_channels_buttons_and_presets() -> None:

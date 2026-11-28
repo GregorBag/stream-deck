@@ -3,10 +3,10 @@ from types import SimpleNamespace
 
 from PySide6.QtWidgets import QComboBox, QLineEdit, QPushButton
 
-import dj_poltorashka.application.bootstrap as bootstrap
-from dj_poltorashka.panel.protocol import StreamDecoder, LedUpdate
-from dj_poltorashka.panel.transport import EMULATOR_PORT, EmulatedPanelTransport, PanelPort
-from dj_poltorashka.panel.worker import PanelCoordinator
+import application.bootstrap as bootstrap
+from panel.host.protocol import StreamDecoder, LedUpdate
+from panel.host.transport import EMULATOR_PORT, EmulatedPanelTransport, PanelPort
+from panel.host.worker import PanelCoordinator
 from test_bootstrap import (
     RecordingAudioBackend, RecordingAudioCoordinator, RecordingAudioService,
     RecordingDeviceRegistry, RecordingRoutingService,
@@ -100,7 +100,7 @@ def test_color_save_updates_transport_and_fourth_preset_button_uses_protocol(qtb
 
 def test_playback_callbacks_update_programmable_button_lighting(qtbot, tmp_path, monkeypatch):
     from pathlib import Path
-    from dj_poltorashka.configuration.models import SoundButtonConfig
+    from application.configuration.models import SoundButtonConfig
     from test_bootstrap import RecordingSoundPlayback, RecordingSoundPlayerFactory
     monkeypatch.setattr(bootstrap, "SoundPlaybackService", RecordingSoundPlayback)
     monkeypatch.setattr(bootstrap, "QtSoundPlayerFactory", RecordingSoundPlayerFactory)

@@ -1,6 +1,6 @@
 import pytest
 
-from dj_poltorashka.audio.headroom import calculate_bus_levels
+from application.audio.headroom import calculate_bus_levels
 
 
 def test_bus_levels_for_zero_one_and_three_sounds() -> None:

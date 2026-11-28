@@ -1,10 +1,10 @@
 import pytest
 
-from dj_poltorashka.configuration.defaults import (
+from application.configuration.defaults import (
     create_default_stored_configuration,
 )
-from dj_poltorashka.configuration.editor import PanelConfigurationEditor
-from dj_poltorashka.configuration.models import (
+from application.configuration.editor import PanelConfigurationEditor
+from application.configuration.models import (
     MixerChannelConfig,
     PanelConfiguration,
     SoundButtonConfig,

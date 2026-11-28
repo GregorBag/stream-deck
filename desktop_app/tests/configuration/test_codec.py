@@ -2,13 +2,13 @@ import copy
 
 import pytest
 
-from dj_poltorashka.configuration.codec import (
+from application.configuration.codec import (
     decode_panel_configuration,
     decode_stored_configuration,
     encode_panel_configuration,
     encode_stored_configuration,
 )
-from dj_poltorashka.configuration.models import (
+from application.configuration.models import (
     MixerChannelConfig,
     PanelConfiguration,
     PresetConfig,

@@ -13,14 +13,14 @@ from PySide6.QtWidgets import (
 )
 from pytestqt.qtbot import QtBot
 
-from dj_poltorashka.configuration.defaults import (
+from application.configuration.defaults import (
     create_default_stored_configuration,
 )
-from dj_poltorashka.configuration.models import PresetConfig, StoredConfiguration
-from dj_poltorashka.ui.dialog_service import DialogService
-from dj_poltorashka.ui.application_picker import ApplicationPicker
-from dj_poltorashka.ui.preset_dialog import PresetDialog
-from dj_poltorashka.ui.settings_dialog import SettingsDialog
+from application.configuration.models import PresetConfig, StoredConfiguration
+from application.desktop.ui.dialog_service import DialogService
+from application.desktop.ui.application_picker import ApplicationPicker
+from application.desktop.ui.preset_dialog import PresetDialog
+from application.desktop.ui.settings_dialog import SettingsDialog
 
 
 def stored_with_first_preset() -> StoredConfiguration:

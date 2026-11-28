@@ -42,7 +42,7 @@ try {
         exit $LASTEXITCODE
     }
 
-    & $python_path -m dj_poltorashka.build_rules `
+    & $python_path -m application.build_rules `
         (Join-Path $dist_path "DJ Poltorashka")
     exit $LASTEXITCODE
 }

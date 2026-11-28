@@ -2,28 +2,28 @@ from pathlib import Path
 
 import pytest
 
-from dj_poltorashka.application.app_controller import AppController
-from dj_poltorashka.audio.models import AudioTarget, ChannelAudioUpdate
-from dj_poltorashka.configuration.defaults import (
+from application.controllers.app_controller import AppController
+from application.audio.models import AudioTarget, ChannelAudioUpdate
+from application.configuration.defaults import (
     create_default_stored_configuration,
 )
-from dj_poltorashka.configuration.editor import PanelConfigurationEditor
-from dj_poltorashka.configuration.models import (
+from application.configuration.editor import PanelConfigurationEditor
+from application.configuration.models import (
     PanelConfiguration,
     PresetConfig,
     SoundButtonConfig,
     StoredConfiguration,
 )
-from dj_poltorashka.configuration.service import ConfigurationService
-from dj_poltorashka.configuration.workspace import ConfigurationWorkspace
-from dj_poltorashka.panel.events import (
+from application.configuration.service import ConfigurationService
+from application.configuration.workspace import ConfigurationWorkspace
+from panel.host.events import (
     MutePressed,
     PresetPressed,
     SliderChanged,
     SoundPressed,
 )
-from dj_poltorashka.sounds.library import SoundLibrary
-from dj_poltorashka.ui.preset_edit_dialog import PresetEditResult
+from application.sounds.library import SoundLibrary
+from application.desktop.ui.preset_edit_dialog import PresetEditResult
 
 
 class InMemoryRepository:

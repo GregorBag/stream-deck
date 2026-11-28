@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 from PySide6.QtCore import QStandardPaths
 
-from dj_poltorashka.application.app_paths import resolve_configuration_paths
+from application.desktop.app_paths import resolve_configuration_paths
 
 
 def test_explicit_root_bypasses_qstandardpaths(

@@ -5,8 +5,8 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QFileDialog, QLineEdit, QListWidget, QPushButton
 from pytestqt.qtbot import QtBot
 
-from dj_poltorashka.ui.application_picker import ApplicationPicker
-from dj_poltorashka.application.application_catalog import ApplicationCandidate
+from application.desktop.ui.application_picker import ApplicationPicker
+from application.desktop.application_catalog import ApplicationCandidate
 
 
 class Catalog:

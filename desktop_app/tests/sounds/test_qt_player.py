@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 from PySide6.QtMultimedia import QMediaPlayer
 
-from dj_poltorashka.sounds.qt_player import QtSoundPlayerFactory
+from application.sounds.qt_player import QtSoundPlayerFactory
 
 
 class FakeSignal:

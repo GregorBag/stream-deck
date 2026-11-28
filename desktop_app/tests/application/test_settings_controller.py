@@ -1,8 +1,8 @@
 import pytest
 
-from dj_poltorashka.audio.routing_models import AudioDeviceDescriptor
-from dj_poltorashka.audio.routing_settings import AudioRoutingSettings
-from dj_poltorashka.application.settings_controller import SettingsController
+from application.audio.routing_models import AudioDeviceDescriptor
+from application.audio.routing_settings import AudioRoutingSettings
+from application.controllers.settings_controller import SettingsController
 
 
 class FakeAutostart:

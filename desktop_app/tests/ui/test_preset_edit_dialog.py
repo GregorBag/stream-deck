@@ -4,11 +4,11 @@ from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import QApplication, QComboBox, QDialog, QLineEdit, QPushButton, QSlider
 from pytestqt.qtbot import QtBot
 
-from dj_poltorashka.configuration.models import (
+from application.configuration.models import (
     MixerChannelConfig, PanelConfiguration, PresetConfig, SoundButtonConfig,
 )
-from dj_poltorashka.ui.preset_edit_dialog import PresetEditDialog, PresetEditResult
-from dj_poltorashka.ui.dialog_service import DialogService
+from application.desktop.ui.preset_edit_dialog import PresetEditDialog, PresetEditResult
+from application.desktop.ui.dialog_service import DialogService
 
 
 def make_preset() -> PresetConfig:

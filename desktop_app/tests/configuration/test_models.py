@@ -2,7 +2,7 @@ import math
 
 import pytest
 
-from dj_poltorashka.configuration.models import (
+from application.configuration.models import (
     MixerChannelConfig,
     PanelConfiguration,
     PresetConfig,

@@ -1,7 +1,7 @@
 import pytest
 
-from dj_poltorashka.panel.emulator import PanelEmulator
-from dj_poltorashka.panel.protocol import Hello, LedUpdate, PanelState, Ping, Pong, StreamDecoder, encode_message
+from panel.simulator.emulator import PanelEmulator
+from panel.host.protocol import Hello, LedUpdate, PanelState, Ping, Pong, StreamDecoder, encode_message
 
 
 def test_emulator_requires_hello_and_replies_with_initial_state():

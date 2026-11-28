@@ -27,13 +27,13 @@ python -m pip install -e ".[dev]"
 Обычный запуск открывает главное окно:
 
 ```powershell
-python -m dj_poltorashka
+python -m application
 ```
 
 Фоновый запуск сразу помещает приложение в системный трей:
 
 ```powershell
-python -m dj_poltorashka --background
+python -m application --background
 ```
 
 Повторный обычный запуск показывает окно уже работающего приложения. Повторный

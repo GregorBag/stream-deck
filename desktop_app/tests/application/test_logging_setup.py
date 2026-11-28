@@ -2,11 +2,11 @@ import logging
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
-from dj_poltorashka.application.logging_setup import configure_logging
+from application.logging_setup import configure_logging
 
 
 def application_handlers() -> list[RotatingFileHandler]:
-    logger = logging.getLogger("dj_poltorashka")
+    logger = logging.getLogger("application")
     return [
         handler
         for handler in logger.handlers
@@ -15,9 +15,12 @@ def application_handlers() -> list[RotatingFileHandler]:
 
 
 def close_application_handlers() -> None:
-    logger = logging.getLogger("dj_poltorashka")
-    for handler in tuple(logger.handlers):
-        logger.removeHandler(handler)
+    handlers = application_handlers()
+    for name in ("application", "panel"):
+        logger = logging.getLogger(name)
+        for handler in handlers:
+            logger.removeHandler(handler)
+    for handler in handlers:
         handler.close()
 
 
@@ -45,3 +48,20 @@ def test_configure_logging_does_not_duplicate_handler(tmp_path: Path) -> None:
     assert first_path == second_path
     assert len(application_handlers()) == 1
     close_application_handlers()
+
+
+def test_application_and_panel_share_the_current_log(tmp_path: Path) -> None:
+    close_application_handlers()
+    try:
+        first_log = configure_logging(tmp_path / "first")
+        current_log = configure_logging(tmp_path / "current")
+
+        logging.getLogger("application.bootstrap").info("Application started")
+        logging.getLogger("panel.host.worker").info("Panel connected")
+
+        contents = current_log.read_text(encoding="utf-8")
+        assert contents.count("Application started") == 1
+        assert contents.count("Panel connected") == 1
+        assert first_log.read_text(encoding="utf-8") == ""
+    finally:
+        close_application_handlers()

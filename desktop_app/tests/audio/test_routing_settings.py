@@ -2,8 +2,8 @@ from pathlib import Path
 
 import pytest
 
-import dj_poltorashka.audio.routing_settings as routing_settings_module
-from dj_poltorashka.audio.routing_settings import (
+import application.audio.routing_settings as routing_settings_module
+from application.audio.routing_settings import (
     AudioRoutingSettings,
     AudioRoutingSettingsRepository,
 )

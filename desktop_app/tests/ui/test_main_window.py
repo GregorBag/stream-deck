@@ -20,18 +20,18 @@ from pytestqt.qtbot import QtBot
 from PySide6.QtQuickWidgets import QQuickWidget
 from qml_helpers import find_item, click_item
 
-from dj_poltorashka.audio.models import ChannelAudioUpdate
-from dj_poltorashka.audio.routing_models import AudioRoutingStatus
-from dj_poltorashka.configuration.models import (
+from application.audio.models import ChannelAudioUpdate
+from application.audio.routing_models import AudioRoutingStatus
+from application.configuration.models import (
     MixerChannelConfig,
     PanelConfiguration,
     PresetConfig,
     SoundButtonConfig,
     StoredConfiguration,
 )
-from dj_poltorashka.ui.main_window import MainWindow, MainWindowCallbacks
-from dj_poltorashka.ui.panel_simulator import PanelSimulator
-from dj_poltorashka.ui.theme import make_icon
+from application.desktop.ui.main_window import MainWindow, MainWindowCallbacks
+from application.desktop.ui.panel_simulator import PanelSimulator
+from application.desktop.ui.theme import make_icon
 
 
 def no_arguments() -> None:

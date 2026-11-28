@@ -1,11 +1,11 @@
 import pytest
 
-from dj_poltorashka.audio.models import (
+from application.audio.models import (
     AudioMemberState,
     AudioTarget,
     AudioTargetSnapshot,
 )
-from dj_poltorashka.audio.windows_backend import WindowsAudioBackend
+from application.audio.windows_backend import WindowsAudioBackend
 
 
 class RecoverableAudioError(Exception):

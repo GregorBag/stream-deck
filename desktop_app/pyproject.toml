@@ -12,12 +12,16 @@ dependencies = ["PySide6>=6.8,<7", "pycaw>=20251023,<20270000", "comtypes>=1.4,<
 dev = ["pytest>=8,<9", "pytest-qt>=4.4,<5"]
 build = ["pyinstaller>=6,<7"]
 
+[tool.setuptools]
+include-package-data = false
+
 [tool.setuptools.packages.find]
 where = ["."]
-include = ["dj_poltorashka*"]
+include = ["application", "application.*", "panel", "panel.host", "panel.simulator"]
+namespaces = false
 
 [tool.setuptools.package-data]
-"dj_poltorashka.ui" = ["assets/*.qss", "assets/*.png", "assets/*.svg", "qml/*.qml"]
+"application.desktop.ui" = ["assets/*.qss", "assets/*.png", "assets/*.svg", "qml/*.qml"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

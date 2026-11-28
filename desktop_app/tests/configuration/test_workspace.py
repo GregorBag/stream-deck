@@ -1,13 +1,13 @@
 import pytest
 
-from dj_poltorashka.configuration.models import (
+from application.configuration.models import (
     MixerChannelConfig,
     PanelConfiguration,
     PresetConfig,
     SoundButtonConfig,
     StoredConfiguration,
 )
-from dj_poltorashka.configuration.workspace import ConfigurationWorkspace
+from application.configuration.workspace import ConfigurationWorkspace
 
 
 def make_panel(volume: float) -> PanelConfiguration:

@@ -9,12 +9,12 @@ from PySide6.QtWidgets import (
 import pytest
 from pytestqt.qtbot import QtBot
 
-from dj_poltorashka.configuration.models import (
+from application.configuration.models import (
     MixerChannelConfig,
     PanelConfiguration,
     SoundButtonConfig,
 )
-from dj_poltorashka.panel.events import (
+from panel.host.events import (
     MutePressed,
     PanelEvent,
     PanelPauseChanged,
@@ -22,7 +22,7 @@ from dj_poltorashka.panel.events import (
     SliderChanged,
     SoundPressed,
 )
-from dj_poltorashka.ui.panel_simulator import PanelSimulator
+from application.desktop.ui.panel_simulator import PanelSimulator
 
 
 def make_panel() -> PanelConfiguration:

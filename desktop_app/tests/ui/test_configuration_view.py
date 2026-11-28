@@ -4,9 +4,9 @@ import pytest
 from PySide6.QtCore import QPointF, Qt
 from PySide6.QtQuickWidgets import QQuickWidget
 
-from dj_poltorashka.audio.models import ChannelAudioUpdate
-from dj_poltorashka.audio.routing_models import AudioRoutingStatus
-from dj_poltorashka.ui.configuration_view import ConfigurationView
+from application.audio.models import ChannelAudioUpdate
+from application.audio.routing_models import AudioRoutingStatus
+from application.desktop.ui.configuration_view import ConfigurationView
 from qml_helpers import click_item, find_item, value
 from test_main_window import CallbackRecorder, make_stored_configuration
 
@@ -244,7 +244,7 @@ def test_fader_mouse_reaches_endpoints(qtbot, at_top, expected):
 
 @pytest.mark.parametrize("action", ("load", "edit"))
 def test_fourth_preset_action_is_reachable(qtbot, action):
-    from dj_poltorashka.configuration.models import PresetConfig
+    from application.configuration.models import PresetConfig
     view, recorder = make_view(qtbot)
     stored = make_stored_configuration()
     view.render(replace(stored, presets=(*stored.presets[:3], PresetConfig("Четвёртый", stored.active))))

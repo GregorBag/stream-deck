@@ -7,7 +7,7 @@ import sys
 def test_simulation_command_runs_end_to_end_without_hardware():
     environment = {**os.environ, "PYTHONIOENCODING": "utf-8"}
     result = subprocess.run(
-        [sys.executable, "-m", "dj_poltorashka.panel.simulation"],
+        [sys.executable, "-m", "panel.simulator.simulation"],
         cwd=Path(__file__).resolve().parents[2],
         env=environment,
         capture_output=True,

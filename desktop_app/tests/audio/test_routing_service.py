@@ -1,6 +1,6 @@
-from dj_poltorashka.audio.routing_models import AudioRoutingStatus
-from dj_poltorashka.audio.routing_service import AudioRoutingService
-from dj_poltorashka.audio.routing_settings import AudioRoutingSettings
+from application.audio.routing_models import AudioRoutingStatus
+from application.audio.routing_service import AudioRoutingService
+from application.audio.routing_settings import AudioRoutingSettings
 
 
 class FakeRegistry:

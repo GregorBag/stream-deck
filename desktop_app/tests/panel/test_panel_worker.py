@@ -2,10 +2,10 @@ from threading import Event
 
 from PySide6.QtCore import QThread, QTimer
 
-from dj_poltorashka.panel.events import PresetPressed
-from dj_poltorashka.panel.protocol import LedUpdate, StreamDecoder
-from dj_poltorashka.panel.transport import EMULATOR_PORT, EmulatedPanelTransport, PanelPort
-from dj_poltorashka.panel.worker import PanelCoordinator
+from panel.host.events import PresetPressed
+from panel.host.protocol import LedUpdate, StreamDecoder
+from panel.host.transport import EMULATOR_PORT, EmulatedPanelTransport, PanelPort
+from panel.host.worker import PanelCoordinator
 
 
 def test_port_open_read_write_close_run_in_worker_and_events_arrive_on_gui_thread(qtbot):

@@ -4,7 +4,7 @@ import pytest
 from PySide6.QtNetwork import QLocalServer
 from pytestqt.qtbot import QtBot
 
-from dj_poltorashka.application.single_instance import SingleInstanceController
+from application.desktop.single_instance import SingleInstanceController
 
 
 def unique_server_name() -> str:

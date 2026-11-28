@@ -2,8 +2,8 @@ from PySide6.QtCore import QThread
 from PySide6.QtMultimedia import QAudioFormat, QtAudio
 from pytestqt.qtbot import QtBot
 
-from dj_poltorashka.audio.routing_models import AudioRoutingStatus
-from dj_poltorashka.audio.virtual_microphone import (
+from application.audio.routing_models import AudioRoutingStatus
+from application.audio.virtual_microphone import (
     QtRelayRuntime,
     VirtualMicrophoneCoordinator,
     select_relay_format,

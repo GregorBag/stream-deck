@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from dj_poltorashka.application.application_catalog import ApplicationCatalog
+from application.desktop.application_catalog import ApplicationCatalog
 
 
 def test_installed_catalog_combines_shortcuts_and_app_paths(tmp_path: Path) -> None:

@@ -2,7 +2,7 @@ import math
 
 import pytest
 
-from dj_poltorashka.panel.events import (
+from panel.host.events import (
     MutePressed,
     PanelPauseChanged,
     PresetPressed,

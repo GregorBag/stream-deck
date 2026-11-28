@@ -1,4 +1,4 @@
-from dj_poltorashka.audio.device_registry import QtAudioDeviceRegistry
+from application.audio.device_registry import QtAudioDeviceRegistry
 
 
 class FakeSignal:

@@ -46,8 +46,8 @@ desktop_app\.venv\Scripts\python -m pip install -e "desktop_app[dev]"
 Обычный и фоновый запуск:
 
 ```powershell
-desktop_app\.venv\Scripts\python -m dj_poltorashka
-desktop_app\.venv\Scripts\python -m dj_poltorashka --background
+desktop_app\.venv\Scripts\python -m application
+desktop_app\.venv\Scripts\python -m application --background
 ```
 
 Запуск тестов:

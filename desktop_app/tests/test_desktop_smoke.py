@@ -7,9 +7,9 @@ from PySide6.QtQuickWidgets import QQuickWidget
 from PySide6.QtWidgets import QComboBox, QDialog, QFrame, QSlider, QStackedWidget, QTabBar
 from pytestqt.qtbot import QtBot
 
-import dj_poltorashka.application.bootstrap as bootstrap
-from dj_poltorashka.audio.models import AudioTargetSnapshot
-from dj_poltorashka.audio.routing_models import AudioDeviceDescriptor
+import application.bootstrap as bootstrap
+from application.audio.models import AudioTargetSnapshot
+from application.audio.routing_models import AudioDeviceDescriptor
 
 
 def find_qml_item(root, name):

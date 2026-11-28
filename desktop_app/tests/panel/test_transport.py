@@ -4,9 +4,9 @@ import pytest
 from PySide6.QtCore import QIODevice
 from PySide6.QtSerialPort import QSerialPort
 
-import dj_poltorashka.panel.transport as module
-from dj_poltorashka.panel.protocol import Hello, Ping, Pong, StreamDecoder, encode_message
-from dj_poltorashka.panel.transport import EMULATOR_PORT, EmulatedPanelTransport, SerialPanelTransport
+import panel.host.transport as module
+from panel.host.protocol import Hello, Ping, Pong, StreamDecoder, encode_message
+from panel.host.transport import EMULATOR_PORT, EmulatedPanelTransport, SerialPanelTransport
 
 
 class FakeSerial:
