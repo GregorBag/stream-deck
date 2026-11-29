@@ -69,6 +69,14 @@ def test_stage_layout_and_external_state(qtbot, stage_browser):
         assert browser.evaluate("document.querySelectorAll('.strip input').length") == 4
         assert browser.evaluate("document.querySelectorAll('.preset').length") == 4
         assert browser.evaluate("document.querySelector('[title]') === null")
+        assert browser.element(".scale", """{
+            const ends = Array.from(el.children, label => {
+                const range = document.createRange();
+                range.selectNodeContents(label);
+                return range.getBoundingClientRect().right;
+            });
+            return Math.max(...ends) - Math.min(...ends) < 1;
+        }""")
         x, y = browser.element(".fader", """{
             const rect = el.getBoundingClientRect();
             return [Math.floor(rect.left), Math.round(rect.top)];
