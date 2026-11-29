@@ -13,6 +13,9 @@ from application.configuration.models import (
     SoundButtonConfig,
 )
 from panel.host.event_router import PanelEventRouter
+from panel.host.events import PanelPauseChanged
+from panel.host.fader_pickup import FaderPickup
+from panel.host.session import PanelSample
 from application.desktop.ui.preset_edit_dialog import PresetEditResult
 
 
@@ -51,6 +54,8 @@ class AppController:
         self._on_configuration_change = on_configuration_change or (lambda stored: None)
         self._audio_states: dict[int, ChannelAudioUpdate] = {}
         self._audio_revision = 0
+        self._faders = tuple(FaderPickup() for _ in range(4))
+        self._physical_connected = False
         self._event_router = PanelEventRouter(
             self.set_volume,
             self.toggle_mute,
@@ -91,7 +96,9 @@ class AppController:
             channel_index,
             volume,
         )
-        self._replace_active(panel, "Конфигурация")
+        if self._replace_active(panel, "Конфигурация", refresh=False):
+            self._faders[channel_index].arm()
+            self._refresh()
 
     def toggle_mute(self, channel_index: int) -> None:
         panel = self._editor.toggle_mute(
@@ -137,6 +144,7 @@ class AppController:
         ):
             return
         self._audio_states.pop(channel_index, None)
+        self._faders[channel_index].arm()
         self._refresh()
         if channel_kind == "application":
             self._audio_revision = self._audio_coordinator.adopt_channel(
@@ -176,6 +184,7 @@ class AppController:
             self._dialogs.show_error("Пресет", str(error))
         else:
             self._audio_states.clear()
+            self._arm_faders()
             self._audio_revision = self._audio_coordinator.apply_configuration(
                 panel
             )
@@ -319,9 +328,12 @@ class AppController:
 
         panel = self._active_configuration
         externally_changed = False
+        moved_targets = set()
         for update in valid_updates:
             if not update.externally_changed:
                 continue
+            if panel.channels[update.channel_index].volume != update.volume:
+                moved_targets.add(update.channel_index)
             channel = replace(
                 panel.channels[update.channel_index],
                 volume=update.volume,
@@ -339,10 +351,56 @@ class AppController:
                 self._configuration_service.replace_active(panel)
             except (OSError, ValueError) as error:
                 self._dialogs.show_error("Аудиосистема", str(error))
+            else:
+                for index in moved_targets:
+                    self._faders[index].arm()
         self._refresh()
 
     def handle_panel_event(self, event) -> None:
+        pause_changed = isinstance(event, PanelPauseChanged) and event.is_paused != self._event_router.is_paused
         self._event_router.route(event)
+        if pause_changed:
+            self._arm_faders()
+            self._refresh()
+
+    def _arm_faders(self) -> None:
+        for fader in self._faders:
+            fader.arm()
+
+    def handle_panel_connection_status(self, status) -> None:
+        connected = status.code == "connected"
+        if connected != self._physical_connected:
+            self._physical_connected = connected
+            for fader in self._faders:
+                fader.reset()
+            self._refresh()
+
+    def handle_panel_sample(self, sample: PanelSample) -> None:
+        if not self._physical_connected:
+            return
+        if sample.is_initial:
+            for fader in self._faders:
+                fader.reset()
+        panel = self._active_configuration
+        changed = False
+        for index, raw_value in enumerate(sample.state.sliders):
+            physical_value = raw_value / 1023
+            channel = panel.channels[index]
+            fader = self._faders[index]
+            if self._event_router.is_paused or channel.channel_kind == "unassigned":
+                fader.observe(physical_value)
+                continue
+            value = fader.update(physical_value, channel.volume)
+            if value is not None and value != channel.volume:
+                panel = self._editor.set_volume(panel, index, value)
+                changed = True
+        if changed and not self._replace_active(panel, "Конфигурация", refresh=False):
+            self._arm_faders()
+        # Внутри STATE сначала обрабатываются ползунки, затем кнопки.
+        # Пресет сохраняет состояние на момент нажатия и заново включает подхват.
+        for event in sample.events:
+            self.handle_panel_event(event)
+        self._refresh()
 
     def handle_instance_command(self, command: str) -> None:
         if command == "show":
@@ -411,6 +469,12 @@ class AppController:
         self._simulator.render(stored.active)
         if hasattr(self._simulator, "set_active_slot"):
             self._simulator.set_active_slot(stored.active_preset_slot)
+        if hasattr(self._simulator, "set_fader_pickup"):
+            self._simulator.set_fader_pickup(tuple(
+                self._physical_connected and channel.channel_kind != "unassigned"
+                and fader.direction(channel.volume) is not None
+                for channel, fader in zip(stored.active.channels, self._faders, strict=True)
+            ))
         self._on_configuration_change(stored)
 
     def _finish_exit(self) -> None:

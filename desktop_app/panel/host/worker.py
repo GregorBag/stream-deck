@@ -8,7 +8,7 @@ from PySide6.QtCore import QObject, QThread, QTimer, Signal, Slot
 from panel.host.connection import ConnectionUpdate, PanelConnection, PanelConnectionStatus
 from panel.host.events import PanelEvent
 from panel.host.protocol import LedUpdate, PanelState
-from panel.host.session import SessionResult
+from panel.host.session import PanelSample, SessionResult
 from panel.host.transport import PanelPort, PanelTransport, available_ports, create_transport, monotonic_ms
 
 
@@ -89,6 +89,11 @@ class _PanelWorker(QObject):
             self.refresh_ports()
         self._deliver(self._connection.poll(now))
 
+    @Slot(int, int, int)
+    def move_slider(self, index: int, value: int, revision: int) -> None:
+        if revision == self._revision:
+            self._deliver(self._connection.move_emulated_slider(index, value, self._clock()))
+
     @Slot()
     def stop(self) -> None:
         if self._timer is not None:
@@ -103,6 +108,7 @@ class PanelCoordinator(QObject):
     _lighting_requested = Signal(object)
     _refresh_requested = Signal()
     _press_requested = Signal(int, int)
+    _move_requested = Signal(int, int, int)
     _stop_requested = Signal()
 
     def __init__(
@@ -110,6 +116,7 @@ class PanelCoordinator(QObject):
         on_events: Callable[[tuple[PanelEvent, ...]], None],
         on_status: Callable[[PanelConnectionStatus], None],
         *,
+        on_sample: Callable[[PanelSample], None] | None = None,
         factory: Callable[[str], PanelTransport] = create_transport,
         port_provider: Callable[[], tuple[PanelPort, ...]] = available_ports,
         clock: Callable[[], int] = monotonic_ms,
@@ -117,6 +124,7 @@ class PanelCoordinator(QObject):
     ):
         super().__init__()
         self._on_events = on_events
+        self._on_sample = on_sample
         self._on_status = on_status
         self._thread = QThread(self)
         self._worker = _PanelWorker(factory, port_provider, clock, poll_interval_ms)
@@ -126,6 +134,7 @@ class PanelCoordinator(QObject):
         self._lighting_requested.connect(self._worker.set_lighting)
         self._refresh_requested.connect(self._worker.refresh_ports)
         self._press_requested.connect(self._worker.press_button)
+        self._move_requested.connect(self._worker.move_slider)
         self._stop_requested.connect(self._worker.stop)
         self._worker.updated.connect(self._deliver_update)
         self._worker.status_changed.connect(self._deliver_status)
@@ -203,12 +212,23 @@ class PanelCoordinator(QObject):
             self._stop_requested.emit()
             self._thread.wait()
 
+    def move_emulated_slider(self, index: int, value: int) -> None:
+        if isinstance(index, bool) or not isinstance(index, int) or not 0 <= index < 4:
+            raise ValueError("Номер ползунка должен быть от 0 до 3")
+        if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= 1023:
+            raise ValueError("Положение ползунка должно быть от 0 до 1023")
+        if not self._closed:
+            self._move_requested.emit(index, value, self._revision)
+
     @Slot(object, int)
     def _deliver_update(self, result: SessionResult, revision: int) -> None:
         if not self._closed and revision == self._revision:
             if result.states:
                 self._latest_state = result.states[-1]
-            if result.events:
+            if self._on_sample is not None:
+                for sample in result.samples:
+                    self._on_sample(sample)
+            elif result.events:
                 self._on_events(result.events)
 
     @Slot(object, int)

@@ -50,6 +50,43 @@ def connect_emulator(qtbot, running, stage_browser):
     assert running.main_window.widget.findChild(QLabel, "panel_connection_status").text() == "Имитатор подключён"
 
 
+def test_stage_tracks_audio_and_emulated_pickup(qtbot, tmp_path, monkeypatch, stage_browser):
+    from PySide6.QtCore import Qt
+    from application.audio.models import ChannelAudioUpdate
+
+    running, _ = build_running(qtbot, tmp_path, monkeypatch)
+    try:
+        errors = []
+        monkeypatch.setattr(running.dialogs, "show_error", lambda title, message: errors.append((title, message)))
+        running.main_window.show()
+        view = running.main_window.configuration_view_.widget
+        browser = stage_browser(view)
+        browser.click(".strip .mute")
+        browser.expect(".strip .mute", "el.getAttribute('aria-pressed')", "true")
+        browser.element(".strip input", "el.focus()")
+        qtbot.keyClick(view.focusProxy(), Qt.Key_Home)
+        qtbot.keyClick(view.focusProxy(), Qt.Key_Up)
+        qtbot.waitUntil(lambda: running.configuration_service.stored_configuration.active.channels[0].volume == 0.01)
+        assert running.audio_coordinator.applied[-1].channels[0].muted
+        running.controller.handle_audio_updates((ChannelAudioUpdate(
+            0, 0.7, True, "active", "Динамики", True, revision=running.audio_coordinator.revision,
+        ),))
+        browser.expect(".strip output", "el.textContent", "70")
+        connect_emulator(qtbot, running, stage_browser)
+        assert "Подхват" not in browser.evaluate("document.body.innerText")
+        running.main_window.show_page("simulator")
+        sim = stage_browser(running.simulator.widget)
+        sim.change(".strip input", 40, "input")
+        qtbot.waitUntil(lambda: running.panel_coordinator.latest_state.sliders[0] == round(0.4 * 1023))
+        browser.expect(".strip input", "el.valueAsNumber", 70)
+        sim.change(".strip input", 71, "input")
+        browser.expect(".strip output", "el.textContent", "71")
+        browser.expect(".strip .mute", "el.getAttribute('aria-pressed')", "true")
+        assert not errors
+    finally:
+        running.close()
+
+
 def test_gui_emulator_buttons_route_once_and_lighting_follows_mute(qtbot, tmp_path, monkeypatch, stage_browser):
     running, transports = build_running(qtbot, tmp_path, monkeypatch)
     try:
@@ -124,5 +161,41 @@ def test_playback_callbacks_update_programmable_button_lighting(qtbot, tmp_path,
         qtbot.waitUntil(lambda: last_button_color() == (28, 108, 122))
         running.sound_playback.on_error(0, "failed")
         qtbot.waitUntil(lambda: last_button_color() == (11, 42, 48))
+    finally:
+        running.close()
+
+
+
+def test_emulated_fader_waits_for_pickup_and_keeps_physical_position_on_preset_change(qtbot, tmp_path, monkeypatch, stage_browser):
+    running, _ = build_running(qtbot, tmp_path, monkeypatch)
+    try:
+        running.controller.set_volume(0, 0.7)
+        running.configuration_service.save_active_to_preset(1, "Первый")
+        running.controller.set_volume(0, 0.2)
+        running.configuration_service.save_active_to_preset(4, "Четвёртый")
+        running.controller.load_preset(0)
+        connect_emulator(qtbot, running, stage_browser)
+        running.main_window.show_page("simulator")
+        sim = stage_browser(running.simulator.widget)
+        qtbot.waitUntil(lambda: running.panel_coordinator.latest_state is not None)
+        sim.expect(".strip input", "el.valueAsNumber", 0)
+        sim.expect(".target", "el.hidden", False)
+        sim.change(".strip input", 40, "input")
+        qtbot.waitUntil(lambda: running.panel_coordinator.latest_state.sliders[0] == round(0.4 * 1023))
+        assert running.configuration_service.stored_configuration.active.channels[0].volume == 0.7
+        sim.change(".strip input", 69, "input")
+        qtbot.waitUntil(lambda: abs(running.configuration_service.stored_configuration.active.channels[0].volume - 0.69) < 0.001)
+        sim.expect(".target", "el.hidden", True)
+        running.main_window.show_page("simulator")
+        stage_browser(running.simulator.widget).click(".preset:last-child")
+        qtbot.waitUntil(lambda: running.configuration_service.stored_configuration.active_preset_slot == 4)
+        assert running.configuration_service.stored_configuration.active.channels[0].volume == 0.2
+        sim.expect(".strip input", "el.valueAsNumber", 69)
+        sim.expect(".target", "el.hidden", False)
+        sim.change(".strip input", 40, "input")
+        qtbot.waitUntil(lambda: running.panel_coordinator.latest_state.sliders[0] == round(0.4 * 1023))
+        assert running.configuration_service.stored_configuration.active.channels[0].volume == 0.2
+        sim.change(".strip input", 21, "input")
+        qtbot.waitUntil(lambda: abs(running.configuration_service.stored_configuration.active.channels[0].volume - 0.21) < 0.001)
     finally:
         running.close()

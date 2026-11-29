@@ -115,7 +115,15 @@ class PanelConnection:
             return self._failed(now_ms, str(error) or type(error).__name__)
         if self._session.status == "connected":
             self._status = PanelConnectionStatus("connected", self._port_name, "Панель подключена")
-        return ConnectionUpdate(self._status, SessionResult(result.states, result.events, result.errors + tick.errors))
+        return ConnectionUpdate(self._status, SessionResult(result.samples, result.errors + tick.errors))
+
+    def move_emulated_slider(self, index: int, value: int, now_ms: int) -> ConnectionUpdate:
+        if isinstance(self._transport, EmulatedPanelTransport) and self._session.status == "connected":
+            try:
+                self._transport.move_slider(index, value)
+            except OSError as error:
+                return self._failed(now_ms, str(error) or type(error).__name__)
+        return ConnectionUpdate(self._status)
 
     def close(self) -> None:
         self._port_name = None

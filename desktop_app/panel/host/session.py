@@ -12,10 +12,24 @@ from panel.host.protocol import (
 
 
 @dataclass(frozen=True)
-class SessionResult:
-    states: tuple[PanelState, ...] = ()
+class PanelSample:
+    state: PanelState
     events: tuple[PanelEvent, ...] = ()
+    is_initial: bool = False
+
+
+@dataclass(frozen=True)
+class SessionResult:
+    samples: tuple[PanelSample, ...] = ()
     errors: tuple[str, ...] = ()
+
+    @property
+    def states(self) -> tuple[PanelState, ...]:
+        return tuple(sample.state for sample in self.samples)
+
+    @property
+    def events(self) -> tuple[PanelEvent, ...]:
+        return tuple(event for sample in self.samples for event in sample.events)
 
 
 class PanelSession:
@@ -120,8 +134,7 @@ class PanelSession:
             return SessionResult()
         decoded = self._decoder.feed(data)
         errors = list(decoded.errors)
-        states = []
-        events = []
+        samples = []
         for message in decoded.messages:
             if isinstance(message, Hello):
                 if self._status == "connected":
@@ -150,7 +163,8 @@ class PanelSession:
                         if timestamp > sent_at
                     }
             elif isinstance(message, PanelState):
-                states.append(message)
+                events = []
+                is_initial = self._previous_state is None
                 if self._previous_state is not None:
                     pressed = message.buttons & ~self._previous_state.buttons
                     for index in range(16):
@@ -161,7 +175,8 @@ class PanelSession:
                                 events.append(MutePressed(index - 8))
                             else:
                                 events.append(PresetPressed(index - 12))
+                samples.append(PanelSample(message, tuple(events), is_initial))
                 self._previous_state = message
             else:
                 errors.append("Сообщение недопустимо в направлении плата → приложение")
-        return SessionResult(tuple(states), tuple(events), tuple(errors))
+        return SessionResult(tuple(samples), tuple(errors))

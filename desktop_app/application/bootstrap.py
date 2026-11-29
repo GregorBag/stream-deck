@@ -49,7 +49,7 @@ from application.desktop.ui.settings_dialog import SettingsDialog
 from panel.host.lighting import LightingSettings, LightingSettingsRepository
 from panel.host.lighting_frame import build_lighting_frame
 from panel.host.protocol import LedUpdate
-from panel.host.events import MutePressed, PresetPressed, SoundPressed
+from panel.host.events import MutePressed, PresetPressed, SliderChanged, SoundPressed
 from panel.host.transport import EMULATOR_PORT
 from panel.host.worker import PanelCoordinator
 from application.desktop.ui.tray_controller import TrayCallbacks, TrayController
@@ -188,6 +188,9 @@ def build_application(data_root: Path | None = None) -> RunningApplication:
 
     def handle_simulator_event(event) -> None:
         if panel_reference and panel_reference[0].selected_port == EMULATOR_PORT:
+            if isinstance(event, SliderChanged):
+                panel_reference[0].move_emulated_slider(event.channel_index, round(event.value * 1023))
+                return
             if isinstance(event, SoundPressed):
                 panel_reference[0].press_emulated_button(event.button_index)
                 return
@@ -207,10 +210,18 @@ def build_application(data_root: Path | None = None) -> RunningApplication:
             controller().handle_panel_event(event)
 
     def report_panel_status(status) -> None:
+        simulator.set_physical_mode(status.port_name == EMULATOR_PORT)
+        if controller_reference:
+            controller().handle_panel_connection_status(status)
         for consumer in tuple(panel_status_consumers):
             consumer(status)
 
-    panel_coordinator = PanelCoordinator(receive_panel_events, report_panel_status)
+    def receive_panel_sample(sample) -> None:
+        if panel_reference[0].selected_port == EMULATOR_PORT:
+            simulator.set_physical_state(sample.state)
+        controller().handle_panel_sample(sample)
+
+    panel_coordinator = PanelCoordinator(receive_panel_events, report_panel_status, on_sample=receive_panel_sample)
     panel_reference.append(panel_coordinator)
     settings_controller_reference: list[SettingsController] = []
     playing_buttons: set[int] = set()

@@ -124,6 +124,17 @@ class EmulatedPanelTransport:
         self._incoming.extend(self.board.set_state(replace(state, buttons=state.buttons | (1 << index)), now))
         self._incoming.extend(self.board.set_state(replace(state, buttons=state.buttons & ~(1 << index)), now))
 
+    def move_slider(self, index: int, value: int) -> None:
+        self._check_open()
+        if isinstance(index, bool) or not isinstance(index, int) or not 0 <= index < 4:
+            raise ValueError("Номер ползунка должен быть от 0 до 3")
+        if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= 1023:
+            raise ValueError("Положение ползунка должно быть от 0 до 1023")
+        sliders = list(self.board.state.sliders)
+        sliders[index] = value
+        state = replace(self.board.state, sliders=tuple(sliders))
+        self._incoming.extend(self.board.set_state(state, self._clock()))
+
     def close(self) -> None:
         self._closed = True
         self._incoming.clear()
