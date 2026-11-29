@@ -258,3 +258,13 @@ def test_fourth_preset_action_is_reachable(qtbot, action):
     assert 0 <= point.y() < view.widget.height()
     click_item(qtbot, view.widget, button)
     assert recorder.calls == [(f"{action}_preset", 3)]
+
+
+
+def test_physical_pickup_hint_is_rendered_separately_from_volume(qtbot):
+    view, recorder = make_view(qtbot)
+    view.set_fader_pickup(("", "↓ Подхват: 65%", "", ""))
+    root = view.widget.rootObject()
+    assert find_item(root, "fader_pickup_1").property("text") == "↓ Подхват: 65%"
+    assert find_item(root, "volume_slider_1").property("value") == 65
+    assert recorder.calls == []

@@ -1,30 +1,23 @@
-"""Шапка Synthwave Panel с аватаркой проекта."""
+"""Навигация главного окна микшера."""
 
-from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QTabBar, QVBoxLayout
-
-from application.desktop.ui.theme import avatar_pixmap
+from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QTabBar
 
 
 def create_brand_header(navigation: QTabBar) -> QFrame:
     header = QFrame()
     header.setObjectName("brand_header")
     layout = QHBoxLayout(header)
-    layout.setContentsMargins(16, 8, 16, 8)
+    layout.setContentsMargins(16, 6, 16, 6)
     layout.setSpacing(14)
-    avatar = QLabel()
-    avatar.setPixmap(avatar_pixmap(56))
-    avatar.setFixedSize(56, 56)
-    layout.addWidget(avatar)
-
-    titles = QVBoxLayout()
-    titles.setSpacing(4)
-    title = QLabel('<span style="color:#f448bd">DJ</span> POLTORASHKA')
-    title.setObjectName("brand_title")
-    titles.addWidget(title)
+    layout.addWidget(navigation, 1)
     status = QLabel("Панель не подключена")
     status.setObjectName("panel_connection_status")
-    titles.addWidget(status, alignment=Qt.AlignLeft)
-    layout.addLayout(titles)
-    layout.addWidget(navigation, 1, Qt.AlignRight | Qt.AlignVCenter)
+    light = QLabel()
+    light.setObjectName("panel_connection_light")
+    light.setFixedSize(8, 8)
+    indicators = QHBoxLayout()
+    indicators.setSpacing(6)
+    indicators.addWidget(light)
+    indicators.addWidget(status)
+    layout.addLayout(indicators)
     return header

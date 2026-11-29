@@ -1,0 +1,62 @@
+.sim main { grid-template: minmax(0,1fr) / minmax(170px,1.3fr) minmax(0,3.8fr) minmax(110px,.8fr); }
+.sim #presets { grid-template: repeat(4,1fr) / 1fr; }
+.sim .pad, .sim .preset { padding:14px; font-size:16px; text-align:left; }
+.sim .pad { display:flex; flex-direction:column; align-items:flex-start; justify-content:space-between; }
+.sim .pad strong { max-width:100%; overflow-wrap:anywhere; overflow:hidden; }
+.sim .caption { text-align:center; color:var(--sub); }
+.sim .target { position:absolute; bottom:var(--goal); left:10%; width:80%; border-top:2px dashed var(--accent); }
+.sim .strip h3 { height:2.4em; -webkit-line-clamp:2; }
+.screen-reader-only { position:absolute; width:1px; height:1px; padding:0; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+.sim label, .settings label { cursor:pointer; }
+input[type=checkbox], .settings input { accent-color:var(--accent); }
+.settings-page { overflow-y:auto; scrollbar-gutter:stable; scrollbar-color:var(--line) var(--bg); }
+.settings { display:block; height:auto; min-height:100vh; }
+.settings main { display:block; padding:0 30px 24px; }
+.settings section { margin:0 0 14px; padding:18px 22px; background:var(--panel); border:1px solid var(--line); border-radius:8px; }
+.settings h2::after { display:none; }
+.settings .row { display:grid; grid-template-columns:190px minmax(0,1fr); align-items:center; gap:14px; }
+.settings select { width:100%; font-size:15px; padding:7px; }
+.settings p, .settings .row span { overflow-wrap:anywhere; }
+.settings .actions { display:flex; flex-wrap:wrap; justify-content:start; gap:8px; }
+.settings .actions button, .settings button { padding:7px 12px; }
+.settings input[type=range] { width:min(65%,340px); vertical-align:middle; accent-color:var(--accent); }
+.settings :focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+.settings #palette-heading { margin-top:12px; }
+.settings #palette {
+ container-type:inline-size; display:grid; grid-template-columns:max-content minmax(0,1fr); column-gap:12px;
+}
+.settings #palette .row {
+ display:grid; grid-column:1/-1; grid-template-columns:subgrid;
+ column-gap:inherit; align-items:center; padding:9px 0;
+}
+.settings #palette .row + .row { border-top:1px solid var(--line); }
+.settings .colors { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; }
+.settings button.color {
+ display:grid; grid-template-columns:22px minmax(0,1fr) 13px; gap:8px; align-items:center;
+ min-height:44px; padding:7px 10px; text-align:left; font-size:14px; overflow-wrap:anywhere;
+ border:1px solid #47505c; border-radius:6px; background:#252b34;
+}
+.settings .color::before {
+ content:""; width:22px; height:22px; box-sizing:border-box;
+ border:1px solid #717c88; border-radius:4px; background:var(--swatch);
+}
+.settings .color::after {
+ content:"✎"; font:16px/1 "Segoe UI Symbol",sans-serif; color:var(--accent); opacity:0;
+}
+.settings .color:is(:hover,:focus-visible) { background:#2c333d; border-color:var(--accent); }
+.settings .color:is(:hover,:focus-visible)::after { opacity:1; }
+@container (max-width:760px) {
+ .settings #palette .row { grid-template-columns:1fr; gap:7px; }
+}
+@container (max-width:560px) {
+ .settings .colors { grid-template-columns:repeat(auto-fill,minmax(min(100%,175px),1fr)); }
+}
+.settings #microphone-status:empty { display:none; }
+.settings #save-lighting { align-self:flex-start; background:var(--accent); color:#172111; font-weight:650; }
+@media(max-width:1090px) {
+ .sim main { grid-template: minmax(0,1fr) / 170px minmax(0,1fr) 104px; gap:9px; }
+ .sim .pad, .sim .preset { padding:8px; font-size:14px; }
+ .sim .mute { font-size:12px; padding:4px; }
+ .settings main { padding:0 16px 16px; }
+ .settings section { padding:14px 16px; }
+}

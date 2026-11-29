@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8"><title>DJ Poltorashka</title>
+<link rel="stylesheet" href="styles/stage.css">
+<style>
+body { height:100vh; min-height:0; padding:6px; gap:2px; border:1px solid var(--line); border-radius:8px; background:var(--panel); }
+button { flex:1; text-align:left; font-size:15px; padding:4px 12px; border:1px solid transparent; background:transparent; }
+button:hover, button:focus-visible { outline:0; background:#2c333d; border-color:var(--accent); }
+hr { width:100%; margin:3px 0; border:0; border-top:1px solid var(--line); }
+</style>
+<script defer src="qrc:///qtwebchannel/qwebchannel.js"></script>
+</head><body role="menu" aria-label="DJ Poltorashka">
+<button role="menuitem" id="open">Открыть</button>
+<button role="menuitem" id="simulator">Симулятор панели</button>
+<button role="menuitem" id="settings">Настройки</button>
+<hr><button role="menuitem" id="exit">Выход</button>
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  new QWebChannel(qt.webChannelTransport, ({objects: {panel}}) => {
+    const items = Array.from(document.querySelectorAll("button"));
+    for (const item of items) item.onclick = () => panel.select(item.id);
+    document.addEventListener("keydown", event => {
+      const index = items.indexOf(document.activeElement);
+      if (event.key === "Escape") panel.select("cancel");
+      else if (event.key === "ArrowDown") items[(index + 1) % items.length].focus();
+      else if (event.key === "ArrowUp") items[index <= 0 ? items.length - 1 : index - 1].focus();
+      else return;
+      event.preventDefault();
+    });
+    document.body.dataset.ready = "true";
+  });
+});
+</script></body></html>

@@ -41,9 +41,6 @@ Rectangle {
             font.family: "Segoe UI"
             font.pixelSize: 18
             font.weight: Font.DemiBold
-            ToolTip.visible: name_hover.hovered && truncated
-            ToolTip.text: text
-            HoverHandler { id: name_hover }
         }
         ComboBox {
             id: kind_combo
@@ -96,6 +93,15 @@ Rectangle {
                 external_value: card.channel ? card.channel.volume : 0
                 onMoved: card.page.volume_changed(card.channel_index, value / 100)
             }
+        }
+        Text {
+            objectName: "fader_pickup_" + card.channel_index
+            Layout.fillWidth: true
+            Layout.preferredHeight: 12
+            text: card.page.pickup_statuses[card.channel_index] || ""
+            color: card.accent
+            font.pixelSize: 10
+            elide: Text.ElideRight
         }
         Rectangle {
             Layout.fillWidth: true

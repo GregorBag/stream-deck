@@ -16,8 +16,6 @@ Button {
     topPadding: 6
     bottomPadding: 6
     Accessible.name: text.length ? text : tooltip
-    ToolTip.visible: hovered && (tooltip.length > 0 || label.truncated)
-    ToolTip.text: tooltip.length ? tooltip : text
     contentItem: Item {
         implicitWidth: label.implicitWidth + (glyph.visible ? 25 : 0)
         implicitHeight: Math.max(18, label.implicitHeight)

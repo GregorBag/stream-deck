@@ -17,10 +17,11 @@ include-package-data = false
 
 [tool.setuptools.packages.find]
 where = ["."]
-include = ["application", "application.*", "panel", "panel.host", "panel.simulator"]
+include = ["application", "application.*", "panel", "panel.host", "panel.simulator", "user_interface"]
 namespaces = false
 
 [tool.setuptools.package-data]
+"user_interface" = ["*.html", "styles/*.css", "scripts/*.js"]
 "application.desktop.ui" = ["assets/*.qss", "assets/*.png", "assets/*.svg", "qml/*.qml"]
 
 [tool.pytest.ini_options]

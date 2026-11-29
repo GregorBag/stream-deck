@@ -2,24 +2,13 @@ import json
 from pathlib import Path
 
 import pytest
-from PySide6.QtCore import QPointF, QTimer, Qt
-from PySide6.QtQuickWidgets import QQuickWidget
-from PySide6.QtWidgets import QComboBox, QDialog, QFrame, QSlider, QStackedWidget, QTabBar
+from PySide6.QtCore import QTimer, Qt
+from PySide6.QtWidgets import QComboBox, QDialog, QFrame, QSlider, QStackedWidget, QSystemTrayIcon, QTabBar
 from pytestqt.qtbot import QtBot
 
 import application.bootstrap as bootstrap
 from application.audio.models import AudioTargetSnapshot
 from application.audio.routing_models import AudioDeviceDescriptor
-
-
-def find_qml_item(root, name):
-    pending = [root]
-    while pending:
-        item = pending.pop()
-        if item.objectName() == name:
-            return item
-        pending.extend(item.childItems())
-    raise LookupError(name)
 
 
 class FakeAudioBackend:
@@ -83,6 +72,7 @@ class FakeRoutingService:
 
 
 def test_tabs_and_tray_navigate_within_main_window(
+    stage_browser,
     qtbot: QtBot,
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
@@ -102,6 +92,10 @@ def test_tabs_and_tray_navigate_within_main_window(
         assert pages is not None
         header = running.main_window.widget.findChild(QFrame, "brand_header")
         assert header.findChild(QTabBar) is tabs
+        for width in (880, 1280):
+            running.main_window.widget.resize(width, 820)
+            qtbot.waitUntil(lambda: tabs.tabRect(2).right() == tabs.width() - 1)
+            assert abs(tabs.tabRect(0).width() - tabs.tabRect(2).width()) <= 1
         assert [tabs.tabText(index) for index in range(tabs.count())] == [
             "Конфигурация", "Симулятор панели", "Настройки",
         ]
@@ -113,24 +107,31 @@ def test_tabs_and_tray_navigate_within_main_window(
             tabs, Qt.LeftButton, pos=tabs.tabRect(1).center(),
         )
         assert running.simulator.widget.isVisible()
-        slider = running.simulator.widget.findChild(QSlider, "simulator_slider_0")
-        slider.setValue(42)
+        running.main_window.show_page("simulator")
+        stage_browser(running.simulator.widget).change(".strip input", 42, "input")
+        qtbot.waitUntil(lambda: running.configuration_service.stored_configuration.active.channels[0].volume == .42)
+        running.main_window.show_page("configuration")
 
         qtbot.mouseClick(
             tabs, Qt.LeftButton, pos=tabs.tabRect(2).center(),
         )
         assert running.settings_dialog.widget.isVisible()
-        combo = running.settings_dialog.widget.findChild(
-            QComboBox, "input_device_combo",
-        )
-        assert combo.itemText(0) == "Системное устройство"
+        settings = stage_browser(running.settings_dialog.widget)
+        settings.expect("#input_device", "el.options[0].text", "Системное устройство")
 
-        for action, expected_index in zip(
-            running.tray.menu.actions()[:3], (0, 1, 2), strict=True,
-        ):
+        def select_tray_command(command):
+            qtbot.waitUntil(lambda: not running.main_window.widget.isActiveWindow())
+            # Windows delivers foreground changes asynchronously after hiding the window.
+            # Let those events finish before simulating the user's next tray click.
+            qtbot.wait(200)
+            running.tray.icon.activated.emit(QSystemTrayIcon.ActivationReason.Context)
+            stage_browser(running.tray.menu.widget).click("#" + command)
+            qtbot.waitUntil(running.main_window.is_visible)
+
+        for expected_index, command in enumerate(("open", "simulator", "settings")):
             running.main_window.widget.showMinimized()
             running.main_window.hide()
-            action.trigger()
+            select_tray_command(command)
             assert running.main_window.is_visible()
             assert not running.main_window.widget.isMinimized()
             assert tabs.currentIndex() == expected_index
@@ -141,9 +142,9 @@ def test_tabs_and_tray_navigate_within_main_window(
             FakeDeviceRegistry, "inputs",
             lambda self: (AudioDeviceDescriptor("new-mic", "Новый микрофон"),),
         )
-        running.tray.menu.actions()[2].trigger()
+        select_tray_command("settings")
         assert running.settings_dialog.widget.isVisible()
-        assert combo.findData("new-mic") >= 0
+        settings.expect("#input_device", "Array.from(el.options, o => o.value).includes('new-mic')", True)
 
         running.controller.show_main_window()
         active = running.configuration_service.stored_configuration.active
@@ -159,6 +160,7 @@ def test_desktop_configuration_round_trip(
     qtbot: QtBot,
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
+    stage_browser,
 ) -> None:
     monkeypatch.setattr(bootstrap, "WindowsAudioBackend", FakeAudioBackend)
     monkeypatch.setattr(
@@ -180,15 +182,14 @@ def test_desktop_configuration_round_trip(
         )
         running.controller.start(background=False, draft_available=False)
 
-        slider = running.simulator.widget.findChild(
-            QSlider,
-            "simulator_slider_0",
-        )
-        slider.setValue(42)
-        configuration = running.main_window.widget.findChild(QQuickWidget)
-        save_button = find_qml_item(configuration.rootObject(), "save_preset_button")
-        position = save_button.mapToScene(QPointF(save_button.width() / 2, save_button.height() / 2)).toPoint()
-        qtbot.mouseClick(configuration, Qt.LeftButton, pos=position)
+        running.main_window.show_page("simulator")
+        stage_browser(running.simulator.widget).change(".strip input", 42, "input")
+        qtbot.waitUntil(lambda: running.configuration_service.stored_configuration.active.channels[0].volume == .42)
+        running.main_window.show_page("configuration")
+        browser = stage_browser(running.main_window.configuration_view_.widget)
+        browser.expect(".strip input", "el.valueAsNumber", 42)
+        browser.click("#save")
+        browser.expect(".preset.chosen h3", "el.textContent", "Стрим")
 
         running.main_window.hide()
         assert not running.main_window.is_visible()
@@ -209,7 +210,7 @@ def test_desktop_configuration_round_trip(
     assert routing.close_count == 1
 
 
-def test_qml_actions_work_again_after_modal_cancellation(qtbot, tmp_path, monkeypatch):
+def test_stage_actions_work_again_after_modal_cancellation(qtbot, tmp_path, monkeypatch, stage_browser):
     monkeypatch.setattr(bootstrap, "WindowsAudioBackend", FakeAudioBackend)
     monkeypatch.setattr(bootstrap, "QtSoundPlayerFactory", FakeSoundPlayerFactory)
     monkeypatch.setattr(bootstrap, "QtAudioDeviceRegistry", FakeDeviceRegistry)
@@ -235,14 +236,12 @@ def test_qml_actions_work_again_after_modal_cancellation(qtbot, tmp_path, monkey
         monkeypatch.setattr(running.dialogs, "choose_sound_file", cancel_modal)
         monkeypatch.setattr(running.dialogs, "edit_preset", cancel_modal)
         original = running.configuration_service.stored_configuration
-        page = running.main_window.widget.findChild(QQuickWidget)
-
-        for name in ("application_button_0", "sound_import_0", "preset_edit_0"):
-            button = find_qml_item(page.rootObject(), name)
+        browser = stage_browser(running.main_window.configuration_view_.widget)
+        for action in ("application", "import", "edit"):
             for _ in range(2):
-                position = button.mapToScene(QPointF(button.width() / 2, button.height() / 2)).toPoint()
-                qtbot.mouseClick(page, Qt.LeftButton, pos=position)
-                qtbot.wait(10)
+                count = len(calls)
+                browser.click(f'[data-index="0"] [data-action="{action}"]')
+                qtbot.waitUntil(lambda: len(calls) == count + 1)
             assert running.configuration_service.stored_configuration == original
         assert calls == ["cancel"] * 6
     finally:

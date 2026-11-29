@@ -7,13 +7,12 @@ QLabel { background: transparent; border: none; }
 QWidget#main_shell, QWidget#configuration_page, QWidget#panel_simulator,
 QWidget#settings_page { background: #090d20; }
 QFrame#brand_header {
-    border-image: url(__HEADER_GRID__) 0 0 0 0 stretch stretch;
-    border: 1px solid #263b68; border-radius: 3px;
+    background: #212630; border-bottom: 1px solid #3c444f;
 }
-QLabel#brand_title { font-size: 26px; font-weight: 800; letter-spacing: 1px; }
+QLabel#panel_connection_light { background: #e7676b; border-radius: 4px; }
+QLabel#panel_connection_light[connected="true"] { background: #a9e95a; }
 QLabel#panel_connection_status {
-    color: #a7bbdc; background: #10182d; border: 1px solid #345379;
-    border-radius: 3px; padding: 5px 12px; font-size: 11px;
+    color: #b3bbc8; padding: 4px 0; font-size: 12px;
 }
 QLabel[role="section_title"] { font-size: 20px; font-weight: 700; }
 QLabel[role="card_name"] { font-size: 16px; font-weight: 700; }
@@ -55,6 +54,9 @@ QTabBar::tab {
 }
 QTabBar::tab:selected { color: #39d9f4; border-bottom: 2px solid #39d9f4; }
 QTabBar::tab:hover:!selected { color: #e0e9ff; }
+QTabBar#main_navigation::tab { color: #f1f3f6; border: none; border-radius: 5px; }
+QTabBar#main_navigation::tab:hover:!selected { background: #2b323c; color: #f1f3f6; }
+QTabBar#main_navigation::tab:selected { background: #32412c; color: #c4f28e; }
 QPushButton {
     background: #161d38; border: 1px solid #29abc6; border-radius: 4px;
     padding: 7px 11px; min-height: 19px; color: #8aeafa;

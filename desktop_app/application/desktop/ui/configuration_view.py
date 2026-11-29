@@ -1,7 +1,7 @@
 """Экран конфигурации Qt Quick с подключением к Python-контроллерам."""
 
 from dataclasses import fields
-from pathlib import Path, PureWindowsPath
+from pathlib import Path
 from urllib.parse import quote
 from typing import TYPE_CHECKING
 
@@ -14,6 +14,7 @@ from application.audio.models import ChannelAudioUpdate
 from application.audio.routing_models import AudioRoutingStatus
 from application.configuration.defaults import create_default_stored_configuration
 from application.configuration.models import StoredConfiguration
+from application.desktop.ui.configuration_state import configuration_state, microphone_status
 from application.desktop.ui.panel_layout import SOUND_BUTTON_ORDER
 from application.desktop.ui.theme import asset_path, icon_svg
 
@@ -42,6 +43,8 @@ class ConfigurationView:
         }
         self.root_.setProperty("icons", icons)
         for field in fields(callbacks):
+            if field.name == "sound_requested":
+                continue
             getattr(self.root_, field.name).connect(getattr(callbacks, field.name))
         self.render(create_default_stored_configuration())
 
@@ -50,47 +53,16 @@ class ConfigurationView:
         return self.widget_
 
     def render(self, stored: StoredConfiguration, audio_states: tuple[ChannelAudioUpdate, ...] = ()) -> None:
-        states = {state.channel_index: state for state in audio_states}
-        channels = []
-        names = {"unassigned": "Не назначен", "master": "Общая громкость", "microphone": "Микрофон"}
-        statuses = {"active": "Активно", "waiting": "Ожидание программы", "unavailable": "Временно недоступно"}
-        for index, channel in enumerate(stored.active.channels):
-            name = channel.display_name or (PureWindowsPath(channel.application_path).stem if channel.application_path else names.get(channel.channel_kind, "Программа"))
-            state = states.get(index)
-            if state is not None and state.display_name is not None:
-                name = state.display_name
-            base_icon = "microphone" if channel.channel_kind == "microphone" else "speaker"
-            channels.append({
-                "index": index, "name": name, "kind": channel.channel_kind,
-                "volume": round(channel.volume * 100), "muted": channel.muted,
-                "assigned": channel.channel_kind != "unassigned",
-                "application_enabled": channel.channel_kind == "application",
-                "availability_text": statuses[state.availability] if state else "",
-                "accent": "#f448bd",
-                "icon_name": f"{base_icon}_muted" if channel.muted else base_icon,
-            })
-        self.root_.setProperty("channels", channels)
-        self.root_.setProperty("sounds", [
-            {"index": index, "name": sound.display_name or "Пусто", "assigned": sound.sound_id is not None, "accent": "#39d9f4"}
-            for index, sound in enumerate(stored.active.sound_buttons)
-        ])
-        presets = []
-        for index, preset in enumerate(stored.presets):
-            summary = "Нет сохранённой настройки"
-            if preset is not None:
-                channel_count = sum(channel.channel_kind != "unassigned" for channel in preset.panel.channels)
-                sound_count = sum(sound.sound_id is not None for sound in preset.panel.sound_buttons)
-                summary = f"Каналов: {channel_count}; звуков: {sound_count}"
-            presets.append({"index": index, "name": preset.name if preset else "Пусто", "summary": summary, "assigned": preset is not None, "active": stored.active_preset_slot == index + 1, "accent": "#a16aff"})
-        self.root_.setProperty("presets", presets)
+        state = configuration_state(stored, audio_states)
+        for key in ("channels", "sounds", "presets"):
+            self.root_.setProperty(key, state[key])
         self.root_.setProperty("render_revision", self.root_.property("render_revision") + 1)
 
     def set_virtual_microphone_status(self, state: AudioRoutingStatus) -> None:
-        message = "активен" if state.code == "active" else state.message
-        prefix = "Виртуальный микрофон"
-        if message.casefold().startswith(prefix.casefold()):
-            message = message[len(prefix):].lstrip(" :—–-")
-        self.root_.setProperty("microphone_status", f"Виртуальный микрофон: {message}")
+        self.root_.setProperty("microphone_status", microphone_status(state))
+
+    def set_fader_pickup(self, statuses: tuple[str, ...]) -> None:
+        self.root_.setProperty("pickup_statuses", list(statuses))
 
     @staticmethod
     def _icon_url(name: str) -> str:

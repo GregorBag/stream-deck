@@ -1,120 +1,41 @@
 """Выбор запущенной или установленной программы."""
 
-from pathlib import Path
-
-from PySide6.QtWidgets import (
-    QDialog, QFileDialog, QLabel, QLineEdit, QListWidget, QPushButton,
-    QStackedWidget, QVBoxLayout,
-)
-
-from application.desktop.application_catalog import ApplicationCandidate
+from application.desktop.ui.file_dialog import FileDialog
+from application.desktop.ui.stage_dialog import StageDialog
 
 
-class ApplicationPicker:
-    def __init__(self, catalog, parent=None) -> None:
-        self._catalog = catalog
-        self._selection: tuple[Path, str] | None = None
-        self._running: tuple[ApplicationCandidate, ...] = ()
-        self._installed: tuple[ApplicationCandidate, ...] = ()
-        self._widget = QDialog(parent)
-        self._widget.setWindowTitle("Выберите программу")
-        self._widget.resize(560, 420)
-        layout = QVBoxLayout(self._widget)
-        self._pages = QStackedWidget()
-        layout.addWidget(self._pages)
+class ApplicationPicker(StageDialog):
+    def __init__(self, catalog, parent=None):
+        super().__init__("application", "Выберите программу", (620, 460), parent,
+                         installed=False, items=[])
+        self.catalog = catalog
+        self.selected = None
 
-        running_page = QDialog()
-        running_layout = QVBoxLayout(running_page)
-        running_layout.addWidget(QLabel("Открытые программы"))
-        self._running_list = QListWidget()
-        self._running_list.setObjectName("running_applications")
-        running_layout.addWidget(self._running_list)
-        select_running = QPushButton("Выбрать")
-        select_running.setObjectName("select_running")
-        select_running.clicked.connect(self._select_running)
-        running_layout.addWidget(select_running)
-        other = QPushButton("Другая программа")
-        other.setObjectName("other_application")
-        other.clicked.connect(self._show_installed)
-        running_layout.addWidget(other)
-        self._pages.addWidget(running_page)
+    def prepare(self):
+        self._list(self.catalog.running(), installed=False)
 
-        installed_page = QDialog()
-        installed_layout = QVBoxLayout(installed_page)
-        self._search = QLineEdit()
-        self._search.setObjectName("application_search")
-        self._search.setPlaceholderText("Название программы")
-        self._search.textChanged.connect(self._filter_installed)
-        installed_layout.addWidget(self._search)
-        self._installed_list = QListWidget()
-        self._installed_list.setObjectName("installed_applications")
-        installed_layout.addWidget(self._installed_list)
-        select_installed = QPushButton("Выбрать")
-        select_installed.setObjectName("select_installed")
-        select_installed.clicked.connect(self._select_installed)
-        installed_layout.addWidget(select_installed)
-        browse = QPushButton("Указать .exe вручную")
-        browse.setObjectName("browse_application")
-        browse.clicked.connect(self._browse)
-        installed_layout.addWidget(browse)
-        self._pages.addWidget(installed_page)
+    def _list(self, items, installed):
+        self.items = items
+        self.page.update(installed=installed, items=[
+            dict(name=item.name, path=str(item.path), stem=item.path.stem) for item in items
+        ])
 
-        cancel = QPushButton("Отмена")
-        cancel.clicked.connect(self._widget.reject)
-        layout.addWidget(cancel)
-
-    @property
-    def widget(self) -> QDialog:
-        return self._widget
-
-    def prepare(self) -> None:
-        self._selection = None
-        self._pages.setCurrentIndex(0)
-        self._running = self._catalog.running()
-        self._running_list.clear()
-        for item in self._running:
-            self._running_list.addItem(f"{item.name}  —  {item.path}")
-
-    def choose(self) -> Path | None:
+    def choose(self):
         self.prepare()
-        return self._selection[0] if self._widget.exec() == QDialog.Accepted and self._selection else None
+        return self.selected if self.run() else None
 
-    def selection(self) -> tuple[Path, str] | None:
-        return self._selection if self._widget.result() == QDialog.Accepted else None
-
-    def _show_installed(self) -> None:
-        self._installed = self._catalog.installed()
-        self._search.clear()
-        self._filter_installed("")
-        self._pages.setCurrentIndex(1)
-        self._search.setFocus()
-
-    def _filter_installed(self, query: str) -> None:
-        self._installed_list.clear()
-        for item in self._installed:
-            if query.casefold() in item.name.casefold() or query.casefold() in item.path.stem.casefold():
-                self._installed_list.addItem(f"{item.name}  —  {item.path}")
-                self._installed_list.item(self._installed_list.count() - 1).setData(256, item)
-
-    def _select_running(self) -> None:
-        index = self._running_list.currentRow()
-        if 0 <= index < len(self._running):
-            item = self._running[index]
-            self._selection = (item.path, item.name)
-            self._widget.accept()
-
-    def _select_installed(self) -> None:
-        row = self._installed_list.currentItem()
-        if row is not None:
-            item = row.data(256)
-            self._selection = (item.path, item.name)
-            self._widget.accept()
-
-    def _browse(self) -> None:
-        filename, _ = QFileDialog.getOpenFileName(
-            self._widget, "Выберите программу", "", "Программы (*.exe)"
-        )
-        if filename:
-            path = Path(filename)
-            self._selection = (path, path.stem)
-            self._widget.accept()
+    def handle_action(self, action, data):
+        if action == "installed":
+            self._list(self.catalog.installed(), installed=True)
+        elif action == "select":
+            index = data["index"]
+            if 0 <= index < len(self.items):
+                self.selected = self.items[index].path
+                self.accept()
+        elif action == "browse":
+            path = FileDialog("Выберите программу", [".exe"], self).choose()
+            if path:
+                self.selected = path
+                self.accept()
+        else:
+            super().handle_action(action, data)

@@ -8,6 +8,7 @@ Rectangle {
     objectName: "configuration_root"
     color: "#090d20"
     property var channels: []
+    property var pickup_statuses: []
     property var sounds: []
     property var sound_button_order: []
     property var presets: []

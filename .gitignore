@@ -3,6 +3,7 @@
 .superpowers/
 desktop_app/.venv/
 /desktop_app/build/
+/desktop_app/.pytest_tmp/
 /desktop_app/dist/
 __pycache__/
 .pytest_cache/

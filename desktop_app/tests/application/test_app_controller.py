@@ -642,7 +642,7 @@ def test_panel_events_route_to_configuration_and_sound_status(tmp_path: Path) ->
     context.controller.handle_panel_event(PresetPressed(3))
 
     assert context.service.stored_configuration.active == preset_panel
-    assert context.simulator.statuses == ["Кнопка 4 не настроена"]
+    assert context.simulator.statuses == ["Кнопка 6 не настроена"]
 
 
 def test_press_sound_resolves_library_copy_and_starts_playback(
@@ -670,7 +670,7 @@ def test_press_sound_handles_empty_button_missing_file_and_player_error(
     context = ControllerContext(tmp_path)
 
     context.controller.press_sound(1)
-    assert context.simulator.statuses[-1] == "Кнопка 2 не настроена"
+    assert context.simulator.statuses[-1] == "Кнопка 5 не настроена"
     assert context.playback.played == []
 
     source = tmp_path / "intro.mp3"

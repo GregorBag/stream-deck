@@ -1,0 +1,149 @@
+from dataclasses import replace
+
+from PySide6.QtCore import QPoint, Qt
+
+from application.configuration.models import PresetConfig, SoundButtonConfig
+from application.desktop.stage_view import StageView
+from test_main_window import CallbackRecorder, make_stored_configuration
+
+
+def test_all_stage_controls_dispatch_their_own_slot(qtbot, stage_browser):
+    recorder = CallbackRecorder()
+    view = StageView(recorder.callbacks())
+    qtbot.addWidget(view.widget)
+    stored = make_stored_configuration()
+    other_program = replace(stored.active.channels[2], application_path=r"C:\Apps\Other.exe")
+    panel = replace(
+        stored.active, channels=(other_program, *stored.active.channels[1:]),
+        sound_buttons=(SoundButtonConfig("intro.mp3", "Заставка"),) * 8,
+    )
+    view.render(replace(stored, active=panel, presets=(PresetConfig("Эфир", panel),) * 4))
+    view.set_playing_sounds({0, 1, 2, 3, 4, 5, 6, 7})
+    view.widget.resize(880, 515)
+    view.widget.show()
+    browser = stage_browser(view.widget)
+    assert browser.evaluate("document.documentElement.scrollHeight <= innerHeight")
+    browser.expect(".preset .summary", "el.innerText.split('\\n').length", 2)
+    expected = []
+
+    def expect_call(*call):
+        expected.append(call)
+        qtbot.waitUntil(lambda: recorder.calls == expected)
+
+    for index in range(4):
+        strip = f'.strip[data-index="{index}"]'
+        browser.element(strip + " input", "el.focus()")
+        browser.expect(strip + " input", "el === document.activeElement", True)
+        qtbot.keyClick(view.widget.focusProxy(), Qt.Key_Home)
+        expect_call("volume", index, 0.0)
+        browser.click(strip + " .mute")
+        expect_call("mute", index)
+        for action in ("load", "edit"):
+            browser.click(f'.preset[data-index="{index}"] [data-action={action}]')
+            expect_call(action + "_preset", index)
+    for index in (6, 1, 4, 3, 2, 5, 0, 7):
+        for action, callback in (("import", "sound_import"), ("play", "play"), ("clear", "sound_clear")):
+            browser.click(f'.pad[data-index="{index}"] [data-action={action}]')
+            expect_call(callback, index)
+    browser.click('.strip[data-index="2"] [data-action=application]')
+    expect_call("application", 2)
+    browser.element(".strip select", "{el.value='microphone'; el.dispatchEvent(new Event('change'))}")
+    expect_call("channel_kind", 0, "microphone")
+    browser.click("#save")
+    expect_call("save_preset")
+
+
+def test_stage_layout_and_external_state(qtbot, stage_browser):
+    recorder = CallbackRecorder()
+    view = StageView(recorder.callbacks())
+    qtbot.addWidget(view.widget)
+    stored = make_stored_configuration()
+    view.render(stored)
+    view.widget.show()
+    browser = stage_browser(view.widget)
+    for width, height in ((1280, 845), (880, 515)):
+        view.widget.resize(width, height)
+        qtbot.waitUntil(lambda: browser.evaluate("innerWidth") == width)
+        assert browser.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        assert browser.evaluate("Array.from(document.querySelectorAll('.pad'), e => +e.dataset.index)") == [6, 1, 4, 3, 2, 5, 0, 7]
+        assert browser.evaluate("document.querySelectorAll('.strip input').length") == 4
+        assert browser.evaluate("document.querySelectorAll('.preset').length") == 4
+        assert browser.evaluate("document.querySelector('[title]') === null")
+        x, y = browser.element(".fader", """{
+            const rect = el.getBoundingClientRect();
+            return [Math.floor(rect.left), Math.round(rect.top)];
+        }""")
+        def top_tick_visible():
+            image = view.widget.grab().toImage()
+            scale = image.devicePixelRatio()
+            return any(image.pixelColor(round(x * scale), round(y * scale) + dy).name() == "#3c444f"
+                       for dy in (-1, 0, 1))
+        qtbot.waitUntil(top_tick_visible)
+    browser.expect(".strip input", "el.disabled", True)
+    browser.expect('.pad[data-index="1"] [data-action=play]', "el.disabled", True)
+    browser.expect('.preset[data-index="1"] [data-action=load]', "el.disabled", True)
+    volume = '.strip[data-index="1"]'
+    browser.element(volume + " input", "el.focus()")
+    view.set_playing_sounds({0})
+    browser.expect(volume + " input", "el.valueAsNumber", 65)
+    browser.expect('.pad[data-index="0"] .playing-label', "el.hidden", False)
+    updated = list(stored.active.channels)
+    updated[1] = replace(updated[1], volume=0.27, display_name="Очень длинное название устройства " * 8)
+    view.render(replace(stored, active=replace(stored.active, channels=tuple(updated))))
+    view.set_playing_sounds(set())
+    browser.expect(volume + " input", "el.valueAsNumber", 27)
+    browser.expect(volume + " input", "el === document.activeElement", True)
+    browser.expect(volume + " .mute", "el.getAttribute('aria-pressed')", "true")
+    browser.expect('.pad[data-index="0"] .playing-label', "el.hidden", True)
+    assert not recorder.calls
+
+
+def test_stage_drag_keeps_control_during_external_update(qtbot, stage_browser):
+    recorder = CallbackRecorder()
+    stored = make_stored_configuration()
+    view = StageView(recorder.callbacks())
+    qtbot.addWidget(view.widget)
+    view.render(stored)
+    view.widget.resize(1280, 790)
+    view.widget.show()
+    browser = stage_browser(view.widget)
+    slider = '.strip[data-index="1"] input'
+    x, y, height = browser.element(slider, """{
+        const rect = el.getBoundingClientRect();
+        return [Math.round(rect.x + rect.width/2), Math.ceil(rect.y), Math.floor(rect.height)];
+    }""")
+    target = view.widget.focusProxy()
+    qtbot.mousePress(target, Qt.LeftButton, pos=QPoint(x, y + height // 2))
+    qtbot.waitUntil(lambda: bool(recorder.calls))
+    held = browser.element(slider, "el.valueAsNumber")
+    assert 45 <= held <= 55
+    channels = list(stored.active.channels)
+    channels[1] = replace(channels[1], volume=0.2)
+    view.render(replace(stored, active=replace(stored.active, channels=tuple(channels))))
+    assert browser.element(slider, "el.valueAsNumber") == held
+    qtbot.mouseMove(target, QPoint(x, y + 1))
+    qtbot.waitUntil(lambda: recorder.calls[-1] == ("volume", 1, 1.0))
+    qtbot.mouseRelease(target, Qt.LeftButton, pos=QPoint(x, y + 1))
+    browser.expect(slider, "el.valueAsNumber", 20)
+    qtbot.mouseClick(target, Qt.LeftButton, pos=QPoint(x, y + height - 1))
+    qtbot.waitUntil(lambda: recorder.calls[-1] == ("volume", 1, 0.0))
+
+
+def test_preset_uses_device_names_before_next_audio_poll(qtbot, stage_browser):
+    from application.audio.models import ChannelAudioUpdate
+
+    view = StageView(CallbackRecorder().callbacks())
+    qtbot.addWidget(view.widget)
+    stored = make_stored_configuration()
+    view.render(stored, (ChannelAudioUpdate(1, .65, True, "active", "Динамики USB", False),
+                         ChannelAudioUpdate(3, .8, False, "active", "Студийный USB", False)))
+    view.widget.show()
+    page = stage_browser(view.widget)
+    page.expect(".strip:nth-child(2) h3", "el.textContent", "Динамики USB")
+    free, master, program, mic = stored.active.channels
+    panel = replace(stored.active, channels=(mic, program, free, master))
+    view.render(replace(stored, active=panel, baseline=panel,
+                        presets=(PresetConfig("Эфир", panel), None, None, None), active_preset_slot=1))
+    page.expect(".strip:first-child h3", "el.textContent", "Студийный USB")
+    page.expect(".strip:last-child h3", "el.textContent", "Динамики USB")
+    page.expect(".strip:last-child output", "el.textContent", "65")

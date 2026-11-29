@@ -1,11 +1,4 @@
-from PySide6.QtCore import QPoint, Qt
-from PySide6.QtWidgets import (
-    QCheckBox,
-    QLabel,
-    QPushButton,
-    QSlider,
-    QWidget,
-)
+from PySide6.QtCore import Qt
 import pytest
 from pytestqt.qtbot import QtBot
 
@@ -40,131 +33,54 @@ def make_panel() -> PanelConfiguration:
     )
 
 
-def widgets_with_prefix(window: QWidget, prefix: str) -> list[QWidget]:
-    return [
-        widget
-        for widget in window.findChildren(QWidget)
-        if widget.objectName().startswith(prefix)
-    ]
+@pytest.mark.parametrize("width,height", [(1280, 845), (880, 515)])
+def test_board_layout_and_actions(qtbot, stage_browser, width, height):
+    events = []
+    sim = PanelSimulator(events.append)
+    qtbot.addWidget(sim.widget)
+    sim.render(make_panel())
+    sim.widget.resize(width, height)
+    sim.show()
+    page = stage_browser(sim.widget)
+    assert page.evaluate("Array.from(document.querySelectorAll('.pad'), p => +p.dataset.index)") == [6,1,4,3,2,5,0,7]
+    assert page.evaluate("Array.from(document.querySelectorAll('.pad small'), e => e.textContent)") == [f"Кнопка {n}" for n in (4, 5, 3, 6, 2, 7, 1, 8)]
+    assert page.evaluate("document.querySelectorAll('.strip').length") == 4
+    assert page.evaluate("document.querySelectorAll('.preset').length") == 4
+    assert page.evaluate("channels.getBoundingClientRect().right < presets.getBoundingClientRect().left")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth && document.documentElement.scrollHeight <= innerHeight")
+    page.expect(".strip input", "el.valueAsNumber", 60)
+    page.expect(".strip:nth-child(2) input", "el.disabled", True)
+    page.expect(".pad[data-index='0'] strong", "el.textContent", "Заставка")
+    page.expect(".pad[data-index='1']", "el.disabled", True)
+    assert not events
+    page.change(".strip input", 25, "input")
+    for selector in [".mute", ".pad[data-index='0']", ".preset:last-child", "#pause"]:
+        page.click(selector)
+    qtbot.waitUntil(lambda: events == [SliderChanged(0, .25), MutePressed(0), SoundPressed(0), PresetPressed(3), PanelPauseChanged(True)])
+    page.expect("#status", "el.textContent", "Кнопка 1 нажата")
+    assert page.evaluate("Array.from(document.querySelectorAll('main input, main button')).every(el => el.disabled)")
+    page.click("#pause")
+    page.expect(".mute", "el.disabled", False)
+    qtbot.waitUntil(lambda: events[-1] == PanelPauseChanged(False))
 
 
-def test_simulator_builds_all_physical_controls(qtbot: QtBot) -> None:
-    simulator = PanelSimulator(lambda event: None)
-    qtbot.addWidget(simulator.widget)
-
-    assert len(widgets_with_prefix(simulator.widget, "simulator_slider_")) == 4
-    assert len(widgets_with_prefix(simulator.widget, "simulator_mute_")) == 4
-    assert len(widgets_with_prefix(simulator.widget, "simulator_sound_")) == 8
-    assert len(widgets_with_prefix(simulator.widget, "simulator_preset_")) == 4
-    assert simulator.widget.findChild(QCheckBox, "simulator_pause") is not None
-
-
-def test_simulator_sound_matrix_matches_the_board(qtbot: QtBot) -> None:
-    simulator = PanelSimulator(lambda event: None)
-    qtbot.addWidget(simulator.widget)
-    simulator.widget.resize(1100, 700)
-    simulator.widget.show()
-
-    sounds = simulator.widget.findChild(QWidget, "simulator_sounds_container")
-    slider = simulator.widget.findChild(QSlider, "simulator_slider_0")
-    assert sounds.geometry().right() < slider.mapTo(simulator.widget, QPoint()).x()
-    grid = sounds.layout()
-    assert [
-        [grid.itemAtPosition(row, column).widget().objectName() for column in range(2)]
-        for row in range(4)
-    ] == [
-        ["simulator_sound_6", "simulator_sound_1"],
-        ["simulator_sound_4", "simulator_sound_3"],
-        ["simulator_sound_2", "simulator_sound_5"],
-        ["simulator_sound_0", "simulator_sound_7"],
-    ]
-
-
-def test_render_updates_controls_without_emitting_events(qtbot: QtBot) -> None:
-    events: list[PanelEvent] = []
-    simulator = PanelSimulator(events.append)
-    qtbot.addWidget(simulator.widget)
-
-    simulator.render(make_panel())
-
-    assert simulator.widget.findChild(QSlider, "simulator_slider_0").value() == 60
-    assert simulator.widget.findChild(QSlider, "simulator_slider_0").isEnabled()
-    assert not simulator.widget.findChild(QSlider, "simulator_slider_1").isEnabled()
-    assert simulator.widget.findChild(QPushButton, "simulator_mute_2").isChecked()
-    assert simulator.widget.findChild(QPushButton, "simulator_sound_0").isEnabled()
-    assert simulator.widget.findChild(QPushButton, "simulator_sound_0").text() == "Заставка"
-    assert not simulator.widget.findChild(QPushButton, "simulator_sound_1").isEnabled()
-    assert events == []
-
-
-def test_controls_emit_zero_based_panel_events(qtbot: QtBot) -> None:
-    events: list[PanelEvent] = []
-    simulator = PanelSimulator(events.append)
-    qtbot.addWidget(simulator.widget)
-    simulator.render(make_panel())
-
-    simulator.widget.findChild(QSlider, "simulator_slider_0").setValue(25)
-    qtbot.mouseClick(
-        simulator.widget.findChild(QPushButton, "simulator_mute_0"),
-        Qt.LeftButton,
-    )
-    qtbot.mouseClick(
-        simulator.widget.findChild(QPushButton, "simulator_sound_0"),
-        Qt.LeftButton,
-    )
-    qtbot.mouseClick(
-        simulator.widget.findChild(QPushButton, "simulator_preset_3"),
-        Qt.LeftButton,
-    )
-
-    assert events == [
-        SliderChanged(0, 0.25),
-        MutePressed(0),
-        SoundPressed(0),
-        PresetPressed(3),
-    ]
-    assert "Кнопка 1" in simulator.widget.findChild(
-        QLabel,
-        "simulator_status",
-    ).text()
-
-
-def test_pause_emits_event_and_disables_all_other_controls(qtbot: QtBot) -> None:
-    events: list[PanelEvent] = []
-    simulator = PanelSimulator(events.append)
-    qtbot.addWidget(simulator.widget)
-    simulator.render(make_panel())
-    pause = simulator.widget.findChild(QCheckBox, "simulator_pause")
-
-    pause.setChecked(True)
-
-    assert events == [PanelPauseChanged(True)]
-    assert not simulator.widget.findChild(QSlider, "simulator_slider_0").isEnabled()
-    assert not simulator.widget.findChild(QPushButton, "simulator_mute_0").isEnabled()
-    assert not simulator.widget.findChild(QPushButton, "simulator_sound_0").isEnabled()
-    assert not simulator.widget.findChild(QPushButton, "simulator_preset_0").isEnabled()
-    assert pause.isEnabled()
-
-    pause.setChecked(False)
-
-    assert events[-1] == PanelPauseChanged(False)
-    assert simulator.widget.findChild(QSlider, "simulator_slider_0").isEnabled()
-
-
-@pytest.mark.parametrize(
-    "message",
-    (
-        "Воспроизводится: Заставка",
-        "Ошибка воспроизведения: файл не найден",
-    ),
-)
-def test_set_status_shows_playback_result(
-    qtbot: QtBot,
-    message: str,
-) -> None:
-    simulator = PanelSimulator(lambda event: None)
-    qtbot.addWidget(simulator.widget)
-
-    simulator.set_status(message)
-
-    assert simulator.widget.findChild(QLabel, "simulator_status").text() == message
+def test_physical_mode_preserves_position_across_configuration_renders(qtbot, stage_browser):
+    from panel.host.protocol import PanelState
+    from dataclasses import replace
+    events = []
+    sim = PanelSimulator(events.append)
+    qtbot.addWidget(sim.widget)
+    sim.set_physical_mode(True)
+    sim.set_physical_state(PanelState((409, 0, 0, 0), 0))
+    panel = make_panel()
+    sim.render(replace(panel, channels=(replace(panel.channels[0], volume=.7), *panel.channels[1:])))
+    sim.set_fader_pickup((True, False, False, False))
+    sim.show()
+    page = stage_browser(sim.widget)
+    page.expect(".strip input", "el.valueAsNumber", 40)
+    page.expect(".strip output", "el.textContent", "70")
+    page.expect(".target", "el.hidden", False)
+    assert "Подхват" not in page.evaluate("document.body.innerText")
+    sim.set_physical_mode(False)
+    page.expect(".strip input", "el.valueAsNumber", 70)
+    assert not events

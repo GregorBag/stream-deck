@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 from PySide6.QtCore import QCoreApplication
-from PySide6.QtWidgets import QLabel, QMessageBox, QSlider
+from PySide6.QtWidgets import QLabel, QSlider
 from pytestqt.qtbot import QtBot
 
 import application.bootstrap as bootstrap
@@ -204,16 +204,16 @@ def test_build_assembles_playback_callbacks_and_closes_once(
 
     running = bootstrap.build_application(tmp_path)
     playback = RecordingSoundPlayback.instances[-1]
-    status = running.simulator.widget.findChild(QLabel, "simulator_status")
+
 
     assert isinstance(playback.factory, RecordingSoundPlayerFactory)
     assert running.sound_playback is playback
     playback.on_started(0, Path("intro.wav"))
-    assert status.text() == "Воспроизводится: intro"
+    assert running.simulator.state["status"] == "Воспроизводится: intro"
     playback.on_finished(0)
-    assert status.text() == "Воспроизведение завершено"
+    assert running.simulator.state["status"] == "Воспроизведение завершено"
     playback.on_error(0, "bad file")
-    assert status.text() == "Ошибка воспроизведения: bad file"
+    assert running.simulator.state["status"] == "Ошибка воспроизведения: bad file"
 
     running.close()
     running.close()
@@ -293,6 +293,7 @@ def test_build_starts_and_closes_routing_layer_once(
 
 
 def test_routing_setting_change_refreshes_active_playback_outputs(
+    stage_browser,
     qtbot: QtBot,
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
@@ -308,14 +309,10 @@ def test_routing_setting_change_refreshes_active_playback_outputs(
     monkeypatch.setattr(bootstrap, "AudioRoutingService", RecordingRoutingService)
     running = bootstrap.build_application(tmp_path)
     try:
-        sound_slider = running.settings_dialog.widget.findChild(
-            QSlider,
-            "sound_gain_slider",
-        )
-
-        sound_slider.setValue(25)
-
-        assert RecordingSoundPlayerFactory.instances[-1].output_update_count == 1
+        running.main_window.show_page("settings")
+        page = stage_browser(running.settings_dialog.widget)
+        page.change("#sound_gain", 25)
+        qtbot.waitUntil(lambda: RecordingSoundPlayerFactory.instances[-1].output_update_count == 1)
     finally:
         running.settings_dialog.widget.close()
         running.close()
@@ -547,8 +544,8 @@ def test_bootstrap_error_is_shown_and_returns_failure(
 
     monkeypatch.setattr(bootstrap, "build_application", fail_build)
     monkeypatch.setattr(
-        QMessageBox,
-        "critical",
+        bootstrap.DialogService,
+        "show_error",
         lambda parent, title, message: errors.append((title, message)),
     )
 

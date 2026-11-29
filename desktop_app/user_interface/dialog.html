@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DJ Poltorashka</title><link rel="stylesheet" href="styles/stage.css"><link rel="stylesheet" href="styles/dialog.css">
+<script defer src="qrc:///qtwebchannel/qwebchannel.js"></script>
+<script defer src="scripts/color-picker.js"></script><script defer src="scripts/dialog.js"></script></head>
+<body><h1></h1><div id="content">
+<div id="prompt" hidden><p id="message"></p></div>
+<div id="color" hidden>
+<div class="picker"><div id="plane" aria-label="Насыщенность и яркость"><i></i></div><div id="hue" aria-label="Оттенок"><i></i></div></div>
+<div class="components"><label>HEX<input id="hex" maxlength="7" spellcheck="false" autocomplete="off"></label>
+<label>R<input id="red" type="number" min="0" max="255"></label><label>G<input id="green" type="number" min="0" max="255"></label><label>B<input id="blue" type="number" min="0" max="255"></label></div></div>
+<div id="preset" hidden><label>Слот<select id="slot"></select></label><label>Название<input id="name"></label></div>
+<div id="application" hidden><h2 id="catalog-title"></h2><input id="search" placeholder="Название программы" aria-label="Найти программу" hidden>
+<select id="apps" size="7" aria-label="Программы"></select></div>
+<div id="file" hidden><div class="path-row"><button id="up" aria-label="На уровень выше">↑</button><select id="drives" aria-label="Диск"></select>
+<input id="path" aria-label="Путь к файлу или папке"></div><select id="entries" size="9" aria-label="Файлы и папки"></select>
+<p id="file-error" role="alert"></p></div>
+<div id="editor" hidden><label>Название<input id="edit-name"></label><h2>Каналы</h2><div id="edit-channels"></div><h2>Звуковые кнопки</h2><div id="edit-sounds"></div></div>
+</div><div id="actions"></div></body></html>

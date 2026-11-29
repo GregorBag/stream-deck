@@ -4,6 +4,7 @@ from dataclasses import replace
 import logging
 from pathlib import Path
 
+from application.desktop.ui.panel_layout import SOUND_BUTTON_NUMBERS
 from application.audio.models import AudioTarget, ChannelAudioUpdate
 from application.configuration.models import (
     ChannelKind,
@@ -272,7 +273,7 @@ class AppController:
         sound = buttons[button_index]
         if sound.sound_id is None:
             self._simulator.set_status(
-                f"Кнопка {button_index + 1} не настроена"
+                f"Кнопка {SOUND_BUTTON_NUMBERS[button_index]} не настроена"
             )
             return
 
@@ -408,6 +409,8 @@ class AppController:
         )
         self._main_window.render(stored, audio_states)
         self._simulator.render(stored.active)
+        if hasattr(self._simulator, "set_active_slot"):
+            self._simulator.set_active_slot(stored.active_preset_slot)
         self._on_configuration_change(stored)
 
     def _finish_exit(self) -> None:

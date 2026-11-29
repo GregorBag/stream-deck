@@ -1,0 +1,142 @@
+"use strict";
+
+function makeCard(template, container, index, mixer) {
+  const card = document.getElementById(template).content.firstElementChild.cloneNode(true);
+  card.dataset.index = index;
+  for (const button of card.querySelectorAll("[data-action]")) {
+    button.addEventListener("click", () => mixer.activate(button.dataset.action, index));
+  }
+  document.getElementById(container).append(card);
+  return card;
+}
+
+function channelStrip(index, mixer) {
+  const card = makeCard("channel-template", "channels", index, mixer);
+  const number = index + 1;
+  const range = card.querySelector("input");
+  const kind = card.querySelector("select");
+  const output = card.querySelector("output");
+  const mute = card.querySelector(".mute");
+  const program = card.querySelector(".link");
+  let pending = 0;
+  let dragging = false;
+  let assigned = false;
+  let confirmed = 0;
+  card.querySelector("small").textContent = "КАНАЛ " + number;
+  range.setAttribute("aria-label", "Громкость канала " + number);
+  kind.setAttribute("aria-label", "Назначение канала " + number);
+
+  function showLevel(value) {
+    range.value = value;
+    range.setAttribute("aria-valuetext", value + "%");
+    card.style.setProperty("--level", value + "%");
+    output.textContent = assigned ? value : "—";
+    output.nextElementSibling.hidden = !assigned;
+  }
+  function syncLevel() {
+    if (!assigned || (!dragging && pending === 0)) showLevel(confirmed);
+  }
+  range.addEventListener("pointerdown", () => { dragging = true; });
+  function endDrag() {
+    dragging = false;
+    syncLevel();
+  }
+  range.addEventListener("lostpointercapture", endDrag);
+  window.addEventListener("pointerup", endDrag);
+  window.addEventListener("pointercancel", endDrag);
+  window.addEventListener("blur", endDrag);
+  range.addEventListener("input", () => {
+    const value = range.valueAsNumber;
+    showLevel(value);
+    pending++;
+    mixer.set_volume(index, value);
+  });
+  mixer.volume_confirmed.connect((channelIndex, accepted) => {
+    if (channelIndex !== index) return;
+    pending--;
+    confirmed = accepted;
+    syncLevel();
+  });
+  kind.addEventListener("change", () => {
+    const requested = kind.value;
+    // Choosing a program can open a native dialog and be cancelled.
+    kind.value = mixer.state.channels[index].kind;
+    mixer.set_kind(index, requested);
+  });
+  return channel => {
+    assigned = channel.assigned;
+    confirmed = channel.volume;
+    card.classList.toggle("free", !assigned);
+    card.querySelector("h3").textContent = channel.name;
+    kind.value = channel.kind;
+    program.hidden = !channel.application_enabled;
+    program.disabled = !channel.application_enabled;
+    range.disabled = mute.disabled = !assigned;
+    const muteAction = channel.muted ? "Включить звук" : "Заглушить";
+    mute.querySelector("span").textContent = muteAction;
+    mute.querySelector("use").setAttribute("href", channel.kind === "microphone" ? "#mic" : "#speaker");
+    mute.setAttribute("aria-pressed", String(channel.muted));
+    mute.setAttribute("aria-label", muteAction + ", канал " + number);
+    card.querySelector(".availability").textContent = channel.availability_text;
+    syncLevel();
+  };
+}
+
+function soundPad(index, mixer) {
+  const card = makeCard("sound-template", "sounds", index, mixer);
+  const play = card.querySelector("[data-action=play]");
+  const clear = card.querySelector("[data-action=clear]");
+  const number = mixer.state.sounds[index].number;
+  card.querySelector("small").textContent = "Кнопка " + number;
+  clear.setAttribute("aria-label", "Очистить звук " + number);
+  return (sound, playing) => {
+    card.classList.toggle("empty", !sound.assigned);
+    card.classList.toggle("playing", playing);
+    card.querySelector(".playing-label").hidden = !playing;
+    play.textContent = sound.name;
+    play.setAttribute("aria-label", "Воспроизвести звук " + number + ": " + sound.name);
+    play.disabled = clear.disabled = !sound.assigned;
+    const replace = card.querySelector("[data-action=import]");
+    replace.textContent = sound.assigned ? "Заменить" : "Добавить";
+    replace.setAttribute("aria-label", replace.textContent + " звук " + number);
+  };
+}
+
+function presetCard(index, mixer) {
+  const card = makeCard("preset-template", "presets", index, mixer);
+  card.querySelector("small").textContent = "ПРЕСЕТ " + (index + 1);
+  card.querySelector("[data-action=edit]").setAttribute("aria-label", "Редактировать пресет " + (index + 1));
+  return preset => {
+    card.classList.toggle("empty", !preset.assigned);
+    card.classList.toggle("chosen", preset.active);
+    card.querySelector(".active-mark").hidden = !preset.active;
+    card.querySelector("h3").textContent = preset.name;
+    card.querySelector(".summary").textContent = preset.summary;
+    for (const button of card.querySelectorAll("button")) button.disabled = !preset.assigned;
+    card.querySelector(".actions").hidden = !preset.assigned;
+  };
+}
+
+function connectMixer(channel) {
+  const mixer = channel.objects.mixer;
+  const strips = mixer.state.channels.map((_, i) => channelStrip(i, mixer));
+  const pads = mixer.state.sound_order.map(i => [i, soundPad(i, mixer)]);
+  const presets = mixer.state.presets.map((_, i) => presetCard(i, mixer));
+  function render() {
+    const state = mixer.state;
+    strips.forEach((update, i) => update(state.channels[i]));
+    pads.forEach(([i, update]) => update(state.sounds[i], state.playing.includes(i)));
+    presets.forEach((update, i) => update(state.presets[i]));
+  }
+  mixer.state_changed.connect(render);
+  const save = document.getElementById("save");
+  save.addEventListener("click", () => mixer.activate("save", 0));
+  render();
+  save.disabled = false;
+}
+
+if (typeof QWebChannel === "function" && window.qt?.webChannelTransport) {
+  new QWebChannel(qt.webChannelTransport, connectMixer);
+} else {
+  document.getElementById("connection-error").hidden = false;
+}

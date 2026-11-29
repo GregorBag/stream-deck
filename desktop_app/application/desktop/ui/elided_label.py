@@ -22,7 +22,6 @@ class ElidedLabel:
         return self._widget
 
     def set_text(self, text: str) -> None:
-        self._widget.setToolTip(text)
         self._widget.setAccessibleName(text)
         self._refresh()
 
@@ -37,7 +36,7 @@ class ElidedLabel:
     def _refresh(self) -> None:
         metrics = self._widget.fontMetrics()
         self._widget.setFixedHeight(metrics.height())
-        text = " ".join(self._widget.toolTip().split())
+        text = " ".join(self._widget.accessibleName().split())
         self._widget.setText(metrics.elidedText(
             text, Qt.ElideRight, self._widget.contentsRect().width(),
         ))

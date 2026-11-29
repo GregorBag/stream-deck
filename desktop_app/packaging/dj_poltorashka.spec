@@ -12,6 +12,7 @@ project_root = Path(SPECPATH).parent
 entry_point = project_root / "application" / "__main__.py"
 
 datas = collect_data_files("application.desktop.ui", includes=["assets/*", "qml/*.qml"])
+datas += collect_data_files("user_interface")
 binaries = []
 hidden_imports = collect_submodules("pycaw")
 hidden_imports.extend(

@@ -7,8 +7,8 @@ from typing import Literal
 from PySide6.QtCore import QSize, Qt
 from PySide6.QtWidgets import (
     QApplication,
+    QLabel,
     QMainWindow,
-    QScrollArea,
     QSizePolicy,
     QStackedWidget,
     QTabBar,
@@ -17,12 +17,13 @@ from PySide6.QtWidgets import (
 )
 
 from application.audio.models import ChannelAudioUpdate
-from application.audio.routing_models import AudioRoutingStatus
 from application.configuration.models import ChannelKind, StoredConfiguration
-from application.desktop.ui.configuration_view import ConfigurationView
+from application.desktop.stage_view import StageView
 from application.desktop.ui.brand_header import create_brand_header
 from application.desktop.ui.theme import apply_theme, make_icon
+from panel.host.connection import PanelConnectionStatus
 
+NAV_ICON_COLOR = "#a9e95a"
 
 @dataclass(frozen=True)
 class MainWindowCallbacks:
@@ -35,6 +36,7 @@ class MainWindowCallbacks:
     save_preset_requested: Callable[[], None]
     load_preset_requested: Callable[[int], None]
     edit_preset_requested: Callable[[int], None]
+    sound_requested: Callable[[int], None]
 
 
 class MainWindow:
@@ -48,30 +50,33 @@ class MainWindow:
         self._widget = QMainWindow()
         self._widget.setObjectName("main_window")
         self._widget.setWindowTitle("DJ Poltorashka")
-        self._widget.resize(1280, 900)
-        self._widget.setMinimumSize(880, 620)
+        self._widget.resize(1280, 820)
+        self._widget.setMinimumSize(880, 570)
         shell = QWidget()
         shell.setObjectName("main_shell")
         shell_layout = QVBoxLayout(shell)
-        shell_layout.setContentsMargins(14, 14, 14, 0)
-        shell_layout.setSpacing(12)
+        shell_layout.setContentsMargins(0, 0, 0, 0)
+        shell_layout.setSpacing(0)
         self._pages = QStackedWidget()
         self._pages.setObjectName("main_pages")
         self._navigation = QTabBar()
         self._navigation.setObjectName("main_navigation")
         self._navigation.setAccessibleName("Разделы приложения")
         self._navigation.setIconSize(QSize(18, 18))
-        self._navigation.setExpanding(False)
+        self._navigation.setExpanding(True)
         self._navigation.setDrawBase(False)
         self._navigation.setUsesScrollButtons(True)
-        self._navigation.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
+        self._navigation.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
         self._navigation.setMinimumWidth(240)
         self._navigation.currentChanged.connect(self._pages.setCurrentIndex)
-        shell_layout.addWidget(create_brand_header(self._navigation))
+        brand_header = create_brand_header(self._navigation)
+        self._panel_light = brand_header.findChild(QLabel, "panel_connection_light")
+        self._panel_status_label = brand_header.findChild(QLabel, "panel_connection_status")
+        shell_layout.addWidget(brand_header)
         self._refresh_settings: Callable[[], None] | None = None
-        self.configuration_view_ = ConfigurationView(callbacks, self._widget)
+        self.configuration_view_ = StageView(callbacks, self._widget)
         self._pages.addWidget(self.configuration_view_.widget)
-        self._navigation.addTab(make_icon("sliders"), "Конфигурация")
+        self._navigation.addTab(make_icon("sliders", NAV_ICON_COLOR), "Конфигурация")
         shell_layout.addWidget(self._pages, 1)
         self._widget.setCentralWidget(shell)
 
@@ -85,19 +90,12 @@ class MainWindow:
         settings: QWidget,
         refresh_settings: Callable[[], None],
     ) -> None:
-        self._pages.addWidget(self._scroll_page(simulator))
-        self._navigation.addTab(make_icon("panel"), "Симулятор панели")
-        self._pages.addWidget(self._scroll_page(settings))
-        self._navigation.addTab(make_icon("settings"), "Настройки")
+        self._pages.addWidget(simulator)
+        self._navigation.addTab(make_icon("panel", NAV_ICON_COLOR), "Симулятор панели")
+        self._pages.addWidget(settings)
+        self._navigation.addTab(make_icon("settings", NAV_ICON_COLOR), "Настройки")
         self._refresh_settings = refresh_settings
         self._navigation.currentChanged.connect(self._refresh_page)
-
-    @staticmethod
-    def _scroll_page(page: QWidget) -> QScrollArea:
-        scroll = QScrollArea()
-        scroll.setWidgetResizable(True)
-        scroll.setWidget(page)
-        return scroll
 
     def show_page(
         self,
@@ -124,8 +122,23 @@ class MainWindow:
     def show(self) -> None:
         self._widget.show()
 
-    def set_virtual_microphone_status(self, state: AudioRoutingStatus) -> None:
-        self.configuration_view_.set_virtual_microphone_status(state)
+    def set_playing_sounds(self, indices: set[int]) -> None:
+        self.configuration_view_.set_playing_sounds(indices)
+
+    def set_panel_connection_status(self, status: PanelConnectionStatus) -> None:
+        text = {
+            "disconnected": "Панель не подключена",
+            "connecting": "Подключение панели…",
+            "connected": "Панель подключена",
+            "reconnecting": "Восстановление связи…",
+        }[status.code]
+        if status.code == "connected" and status.port_name and status.port_name.startswith("emulator://"):
+            text = "Имитатор подключён"
+        self._panel_light.setProperty("connected", status.code == "connected")
+        self._panel_light.style().unpolish(self._panel_light)
+        self._panel_light.style().polish(self._panel_light)
+        self._panel_status_label.setText(text)
+        self._panel_status_label.setAccessibleDescription(status.message)
 
     def activate(self) -> None:
         if self._widget.isMinimized():

@@ -17,11 +17,10 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 from pytestqt.qtbot import QtBot
-from PySide6.QtQuickWidgets import QQuickWidget
-from qml_helpers import find_item, click_item
+from PySide6.QtWebEngineWidgets import QWebEngineView
 
 from application.audio.models import ChannelAudioUpdate
-from application.audio.routing_models import AudioRoutingStatus
+from panel.host.connection import PanelConnectionStatus
 from application.configuration.models import (
     MixerChannelConfig,
     PanelConfiguration,
@@ -57,6 +56,7 @@ def make_callbacks() -> MainWindowCallbacks:
         save_preset_requested=no_arguments,
         load_preset_requested=one_argument,
         edit_preset_requested=one_argument,
+        sound_requested=one_argument,
     )
 
 
@@ -82,6 +82,7 @@ class CallbackRecorder:
             sound_clear_requested=lambda index: self.calls.append(
                 ("sound_clear", index)
             ),
+            sound_requested=lambda index: self.calls.append(("play", index)),
             save_preset_requested=lambda: self.calls.append(("save_preset",)),
             load_preset_requested=lambda index: self.calls.append(
                 ("load_preset", index)
@@ -169,35 +170,26 @@ def test_activate_restores_minimized_window(qtbot: QtBot) -> None:
 
 
 
-def test_main_window_embeds_configuration_and_renders_silently(qtbot):
+def test_main_window_embeds_configuration_and_renders_silently(qtbot, stage_browser):
     recorder = CallbackRecorder()
     window = MainWindow(recorder.callbacks())
     qtbot.addWidget(window.widget)
     window.render(make_stored_configuration())
-    page = window.widget.findChild(QQuickWidget, "configuration_page")
-    assert page is not None
-    assert page.status() == QQuickWidget.Ready
-    root = page.rootObject()
-    assert find_item(root, "volume_slider_1").property("value") == 65
-    assert find_item(root, "channel_name_2").property("text") == "Player"
-    assert recorder.calls == []
     window.show()
-    QApplication.processEvents()
-    click_item(qtbot, page, find_item(root, "save_preset_button"))
-    assert recorder.calls == [("save_preset",)]
+    browser = stage_browser(window.widget.findChild(QWebEngineView, "configuration_page"))
+    browser.expect('.strip[data-index="1"] input', "el.valueAsNumber", 65)
+    browser.expect('.strip[data-index="2"] h3', "el.textContent", "Player")
+    assert recorder.calls == []
+    browser.click("#save")
+    qtbot.waitUntil(lambda: recorder.calls == [("save_preset",)])
 
 
-def test_main_window_displays_status_once(qtbot):
+def test_configuration_hides_redundant_status(qtbot, stage_browser):
     window = MainWindow(make_callbacks())
     qtbot.addWidget(window.widget)
-    page = window.widget.findChild(QQuickWidget)
-    label = find_item(page.rootObject(), "virtual_microphone_status")
-    for state, expected in (
-        (AudioRoutingStatus("active", "Виртуальный микрофон активен"), "активен"),
-        (AudioRoutingStatus("cable_missing", "VB-CABLE не найден"), "VB-CABLE не найден"),
-    ):
-        window.set_virtual_microphone_status(state)
-        assert label.property("text") == f"Виртуальный микрофон: {expected}"
+    window.show()
+    browser = stage_browser(window.widget.findChild(QWebEngineView))
+    assert browser.evaluate("!document.querySelector('#microphone, #active-preset')")
     assert window.widget.findChild(QStatusBar) is None
 
 
@@ -206,35 +198,41 @@ def test_header_does_not_claim_a_physical_panel_is_connected(qtbot):
     qtbot.addWidget(window.widget)
     badge = window.widget.findChild(QLabel, "panel_connection_status")
     assert "не подключена" in badge.text().lower()
+    light = window.widget.findChild(QLabel, "panel_connection_light")
+    for code in ("connecting", "connected", "reconnecting", "disconnected"):
+        window.set_panel_connection_status(PanelConnectionStatus(code))
+        assert light.property("connected") == (code == "connected")
 
 
 @pytest.mark.parametrize("channel_index", (1, 3))
-def test_simulator_mute_icon_follows_rendered_state(qtbot, channel_index):
+def test_simulator_mute_icon_follows_rendered_state(qtbot, channel_index, stage_browser):
     view = PanelSimulator(lambda event: None)
     qtbot.addWidget(view.widget)
-    stored = make_stored_configuration()
-    channels = list(stored.active.channels)
-    icon_name = "microphone" if channel_index == 3 else "speaker"
+    view.show()
+    page = stage_browser(view.widget)
+    channels = list(make_stored_configuration().active.channels)
+    selector = f".strip:nth-child({channel_index + 1}) .mute"
     for muted in (True, False, True):
         channels[channel_index] = replace(channels[channel_index], muted=muted)
-        view.render(replace(stored.active, channels=tuple(channels)))
-        button = view.widget.findChild(QPushButton, f"simulator_mute_{channel_index}")
-        expected = make_icon(f"{icon_name}_muted" if muted else icon_name, size=18).pixmap(18, 18).toImage()
-        assert button.icon().pixmap(18, 18).toImage() == expected
-        assert button.text() == ("Включить звук" if muted else "Заглушить")
+        view.render(replace(make_stored_configuration().active, channels=tuple(channels)))
+        page.expect(selector, "el.getAttribute('aria-pressed')", str(muted).lower())
+        page.expect(selector, "el.lastElementChild.textContent", "Включить звук" if muted else "Заглушить")
 
 
 @pytest.mark.parametrize("value", (0, 100))
-def test_simulator_fader_reaches_visible_track_ends(qtbot, value):
+def test_simulator_fader_reaches_visible_track_ends(qtbot, value, stage_browser):
     view = PanelSimulator(lambda event: None)
     qtbot.addWidget(view.widget)
-    view.render(make_stored_configuration().active)
+    panel = make_stored_configuration().active
+    channels = list(panel.channels)
+    channels[1] = replace(channels[1], volume=value / 100)
+    view.render(replace(panel, channels=tuple(channels)))
     view.show()
-    QApplication.processEvents()
-    slider = view.widget.findChild(QSlider, "simulator_slider_1")
-    slider.setValue(value)
-    option = QStyleOptionSlider()
-    slider.initStyleOption(option)
-    groove = slider.style().subControlRect(QStyle.CC_Slider, option, QStyle.SC_SliderGroove, slider)
-    handle = slider.style().subControlRect(QStyle.CC_Slider, option, QStyle.SC_SliderHandle, slider)
-    assert handle.top() <= groove.top() if value == 100 else handle.bottom() >= groove.bottom()
+    page = stage_browser(view.widget)
+    page.expect(".strip:nth-child(2) input", "el.valueAsNumber", value)
+    assert page.element(".strip:nth-child(2) .fader", """{
+        const track = el.querySelector('.track').getBoundingClientRect();
+        const cap = el.querySelector('.cap').getBoundingClientRect();
+        const end = el.querySelector('input').valueAsNumber ? track.top : track.bottom;
+        return Math.abs(cap.y + cap.height / 2 - end) < 1;
+    }""")

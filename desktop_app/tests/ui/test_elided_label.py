@@ -23,7 +23,7 @@ def test_elision_recomputes_after_shrinking_and_expanding(qtbot: QtBot) -> None:
     label.widget.resize(110, original_height)
     QApplication.processEvents()
     assert label.widget.text().endswith("…")
-    assert label.widget.toolTip() == text
+    assert not label.widget.toolTip()
     assert label.widget.accessibleName() == text
 
 
@@ -36,4 +36,4 @@ def test_line_breaks_in_name_do_not_create_extra_lines(qtbot: QtBot) -> None:
     QApplication.processEvents()
 
     assert label.widget.text() == "USB Микрофон <input>"
-    assert label.widget.toolTip() == "USB\nМикрофон\t<input>"
+    assert label.widget.accessibleName() == "USB\nМикрофон\t<input>"

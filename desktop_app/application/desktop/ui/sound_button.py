@@ -42,7 +42,6 @@ class SoundButton:
         self._import_button.setIcon(make_icon("plus", size=14))
 
         self._clear_button = QPushButton()
-        self._clear_button.setToolTip("Очистить звук")
         self._clear_button.setAccessibleName("Очистить звук")
         self._clear_button.setObjectName(f"sound_clear_{button_index}")
         self._clear_button.setProperty("role", "compact")
@@ -69,6 +68,5 @@ class SoundButton:
     def render(self, sound: SoundButtonConfig) -> None:
         is_assigned = sound.sound_id is not None
         self._name_label.setText(sound.display_name or "Пусто")
-        self._name_label.setToolTip(sound.display_name or "Звук не назначен")
         self._import_button.setText("Заменить" if is_assigned else "Импортировать")
         self._clear_button.setEnabled(is_assigned)

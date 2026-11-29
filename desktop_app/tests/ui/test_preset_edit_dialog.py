@@ -1,9 +1,5 @@
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QTimer
-from PySide6.QtWidgets import QApplication, QComboBox, QDialog, QLineEdit, QPushButton, QSlider
-from pytestqt.qtbot import QtBot
-
 from application.configuration.models import (
     MixerChannelConfig, PanelConfiguration, PresetConfig, SoundButtonConfig,
 )
@@ -28,90 +24,67 @@ def make_dialog(choose_application=lambda: None, choose_sound=lambda: None, erro
     return PresetEditDialog(choose_application, choose_sound, lambda title, message: errors.append((title, message)))
 
 
-def test_dialog_starts_from_preset_and_submits_edited_name_and_panel(qtbot: QtBot) -> None:
-    dialog = make_dialog()
-    qtbot.addWidget(dialog.widget)
-    results: list[PresetEditResult] = []
-    dialog.prepare(make_preset(), lambda result: results.append(result) or True)
-    name = dialog.widget.findChild(QLineEdit, "preset_edit_name")
-    volume = dialog.widget.findChild(QSlider, "volume_slider_0")
-    assert name.text() == "Работа"
-    assert volume.value() == 50
-
-    name.setText("  Игры  ")
-    volume.setValue(70)
-    qtbot.mouseClick(dialog.widget.findChild(QPushButton, "preset_edit_save"), Qt.LeftButton)
-
-    assert dialog.widget.result() == QDialog.Accepted
+def test_dialog_starts_from_preset_and_submits_edits(in_next_dialog):
+    results = []
+    def change(page):
+        page.expect("#edit-name", "el.value", "Работа")
+        page.expect("#volume-0", "el.value", "50")
+        page.change("#edit-name", "  Игры  ")
+        page.change("#volume-0", 70)
+        page.click("#save")
+    in_next_dialog(change)
+    DialogService().edit_preset(make_preset(), lambda result: results.append(result) or True)
     assert results[0].name == "Игры"
     assert results[0].panel.channels[0].volume == 0.7
     assert results[0].sound_sources == (None,) * 8
 
 
-def test_cancel_does_not_call_save(qtbot: QtBot) -> None:
-    dialog = make_dialog()
-    qtbot.addWidget(dialog.widget)
-    results: list[PresetEditResult] = []
-    dialog.prepare(make_preset(), lambda result: results.append(result) or True)
-    qtbot.mouseClick(dialog.widget.findChild(QPushButton, "preset_edit_cancel"), Qt.LeftButton)
-    assert dialog.widget.result() == QDialog.Rejected
+def test_cancel_does_not_call_save(in_next_dialog):
+    in_next_dialog(lambda page: page.click("#cancel"))
+    results = []
+    make_dialog().edit(make_preset(), results.append)
     assert results == []
 
 
-def test_duplicate_channel_keeps_previous_panel(qtbot: QtBot) -> None:
-    errors: list[tuple[str, str]] = []
-    dialog = make_dialog(errors=errors)
-    qtbot.addWidget(dialog.widget)
-    results: list[PresetEditResult] = []
-    dialog.prepare(make_preset(), lambda result: results.append(result) or True)
-    kind = dialog.widget.findChild(QComboBox, "channel_kind_2")
-    kind.setCurrentIndex(kind.findData("master"))
-    qtbot.mouseClick(dialog.widget.findChild(QPushButton, "preset_edit_save"), Qt.LeftButton)
-    assert errors and "уже назначен" in errors[0][1]
+def test_duplicate_channel_keeps_previous_panel(in_next_dialog):
+    errors, results = [], []
+    def change(page):
+        page.change("#kind-2", "master")
+        page.expect("#kind-2", "el.value", "unassigned")
+        page.click("#save")
+    in_next_dialog(change)
+    make_dialog(errors=errors).edit(make_preset(), lambda result: results.append(result) or True)
+    assert "уже назначен" in errors[0][1]
     assert results[0].panel.channels[2].channel_kind == "unassigned"
-    assert kind.currentData() == "unassigned"
 
 
-def test_cancelled_application_choice_keeps_channel(qtbot: QtBot) -> None:
-    dialog = make_dialog(choose_application=lambda: None)
-    qtbot.addWidget(dialog.widget)
-    results: list[PresetEditResult] = []
-    dialog.prepare(make_preset(), lambda result: results.append(result) or True)
-    qtbot.mouseClick(dialog.widget.findChild(QPushButton, "application_button_1"), Qt.LeftButton)
-    qtbot.mouseClick(dialog.widget.findChild(QPushButton, "preset_edit_save"), Qt.LeftButton)
+def test_cancelled_application_choice_keeps_channel(in_next_dialog):
+    results = []
+    def change(page):
+        page.click("#app-1")
+        page.click("#save")
+    in_next_dialog(change)
+    make_dialog().edit(make_preset(), lambda result: results.append(result) or True)
     assert results[0].panel.channels[1].application_path == r"c:\apps\player.exe"
 
 
-def test_replacing_sound_twice_keeps_last_source(qtbot: QtBot) -> None:
+def test_replacing_sound_twice_keeps_last_source(in_next_dialog):
     sources = iter((Path("C:/Sounds/one.mp3"), Path("C:/Sounds/two.mp3")))
-    dialog = make_dialog(choose_sound=lambda: next(sources))
-    qtbot.addWidget(dialog.widget)
-    results: list[PresetEditResult] = []
-    dialog.prepare(make_preset(), lambda result: results.append(result) or True)
-    button = dialog.widget.findChild(QPushButton, "sound_import_0")
-    qtbot.mouseClick(button, Qt.LeftButton)
-    qtbot.mouseClick(button, Qt.LeftButton)
-    qtbot.mouseClick(dialog.widget.findChild(QPushButton, "preset_edit_save"), Qt.LeftButton)
+    results = []
+    def change(page):
+        page.click("#import-0")
+        page.click("#import-0")
+        page.click("#save")
+    in_next_dialog(change)
+    make_dialog(choose_sound=lambda: next(sources)).edit(make_preset(), lambda r: results.append(r) or True)
     assert results[0].sound_sources[0] == Path("C:/Sounds/two.mp3")
 
 
-def test_failed_save_callback_keeps_dialog_open(qtbot: QtBot) -> None:
+def test_failed_save_callback_keeps_dialog_open(qtbot, dialog_browser):
     dialog = make_dialog()
-    qtbot.addWidget(dialog.widget)
-    dialog.prepare(make_preset(), lambda result: False)
-    qtbot.mouseClick(dialog.widget.findChild(QPushButton, "preset_edit_save"), Qt.LeftButton)
-    assert dialog.widget.result() != QDialog.Accepted
-
-
-def test_dialog_service_opens_real_preset_editor(qtbot: QtBot) -> None:
-    results: list[PresetEditResult] = []
-    QTimer.singleShot(
-        0,
-        lambda: QApplication.activeModalWidget()
-        .findChild(QPushButton, "preset_edit_save")
-        .click(),
-    )
-
-    DialogService().edit_preset(make_preset(), lambda result: results.append(result) or True)
-
-    assert results[0].name == "Работа"
+    results = []
+    dialog.prepare(make_preset(), lambda result: results.append(result) or False)
+    page = dialog_browser(dialog)
+    page.click("#save")
+    qtbot.waitUntil(lambda: len(results) == 1)
+    assert dialog.isVisible()

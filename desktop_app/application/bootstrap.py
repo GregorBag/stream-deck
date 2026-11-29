@@ -8,7 +8,7 @@ from collections.abc import Callable, Sequence
 import sys
 
 from PySide6.QtCore import QCoreApplication
-from PySide6.QtWidgets import QApplication, QMessageBox
+from PySide6.QtWidgets import QApplication
 
 from application.controllers.app_controller import AppController
 from application.desktop.app_paths import resolve_configuration_paths
@@ -177,6 +177,7 @@ def build_application(data_root: Path | None = None) -> RunningApplication:
             ),
             mute_toggled=lambda index: controller().toggle_mute(index),
             sound_import_requested=lambda index: controller().import_sound(index),
+            sound_requested=lambda index: controller().press_sound(index),
             sound_clear_requested=lambda index: controller().clear_sound(index),
             save_preset_requested=lambda: controller().save_active_to_preset(),
             load_preset_requested=lambda index: controller().load_preset(index),
@@ -252,16 +253,19 @@ def build_application(data_root: Path | None = None) -> RunningApplication:
         )
         simulator.set_status(f"Ошибка воспроизведения: {message}")
         playing_buttons.discard(button_index)
+        main_window.set_playing_sounds(playing_buttons)
         refresh_panel_lighting()
 
     def report_sound_started(index: int, path: Path) -> None:
         simulator.set_status(f"Воспроизводится: {path.stem}")
         playing_buttons.add(index)
+        main_window.set_playing_sounds(playing_buttons)
         refresh_panel_lighting()
 
     def report_sound_finished(index: int) -> None:
         simulator.set_status("Воспроизведение завершено")
         playing_buttons.discard(index)
+        main_window.set_playing_sounds(playing_buttons)
         refresh_panel_lighting()
 
     def current_mix_gains() -> tuple[float, float]:
@@ -320,7 +324,7 @@ def build_application(data_root: Path | None = None) -> RunningApplication:
         dialogs.show_error,
         main_window.widget,
     )
-    panel_status_consumers.append(settings_dialog.set_panel_connection_status)
+    panel_status_consumers.extend((main_window.set_panel_connection_status, settings_dialog.set_panel_connection_status))
     panel_coordinator.on_ports_changed = settings_dialog.refresh_panel_ports
     main_window.add_panel_pages(
         simulator.widget,
@@ -337,7 +341,6 @@ def build_application(data_root: Path | None = None) -> RunningApplication:
     )
     routing_status_consumers.extend(
         (
-            main_window.set_virtual_microphone_status,
             settings_dialog.set_virtual_microphone_status,
             tray.set_virtual_microphone_status,
         )
@@ -390,7 +393,7 @@ def main(arguments: Sequence[str] | None = None) -> int:
     try:
         running = build_application()
     except Exception as error:
-        QMessageBox.critical(None, "Ошибка запуска", str(error))
+        DialogService().show_error("Ошибка запуска", str(error))
         return 1
 
     command = "ping" if options.background else "show"

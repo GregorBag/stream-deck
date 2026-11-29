@@ -1,0 +1,97 @@
+"use strict";
+
+new QWebChannel(qt.webChannelTransport, ({objects: {panel}}) => {
+  const byId = id => document.getElementById(id);
+  const colors = [
+    ["Программируемая кнопка", [["sound_ready", "Настроена"], ["sound_playing", "Воспроизводится"], ["sound_unassigned", "Не назначена"]]],
+    ["Mute", [["mute_active", "Активен"], ["mute_muted", "Заглушён"], ["mute_unassigned", "Не активен"]]],
+    ["Пресет", [["preset_active", "Активен"], ["preset_saved", "Сохранён"], ["preset_empty", "Пустой"]]],
+    ["Периметр", [["perimeter", "Постоянный цвет"]]],
+  ];
+  const colorFields = new Map();
+  function setColor(button, value) {
+    button.value = value;
+    button.style.setProperty("--swatch", value);
+  }
+  for (const [group, entries] of colors) {
+    const row = document.createElement("div");
+    row.className = "row";
+    const heading = document.createElement("b");
+    heading.textContent = group;
+    const fields = document.createElement("div");
+    fields.className = "colors";
+    for (const [name, caption] of entries) {
+      const button = document.createElement("button");
+      button.id = name;
+      button.className = "color";
+      button.textContent = caption;
+      button.setAttribute("aria-label", group + " — " + caption);
+      button.onclick = () => panel.choose_color(name, button.value);
+      colorFields.set(name, button);
+      fields.append(button);
+    }
+    row.append(heading, fields);
+    byId("palette").append(row);
+  }
+  function options(id, items, selected) {
+    const select = byId(id);
+    const key = JSON.stringify(items);
+    if (select.dataset.options !== key) {
+      select.replaceChildren(...items.map(item => new Option(item.text, item.value)));
+      select.dataset.options = key;
+    }
+    select.value = selected;
+  }
+  function level(id, value) {
+    const input = byId(id);
+    input.value = value;
+    input.nextElementSibling.value = value + "%";
+  }
+  let revision = -1;
+  function render() {
+    const s = panel.state;
+    byId("autostart").checked = s.autostart;
+    byId("connection").hidden = !s.has_panel;
+    options("port", s.ports, s.port);
+    byId("disconnect").disabled = !s.disconnect;
+    byId("panel-status").textContent = s.connection;
+    byId("routing").hidden = !s.routing;
+    if (s.routing) {
+      options("input_device", s.routing.inputs, s.routing.input_device);
+      options("monitor_device", s.routing.monitors, s.routing.monitor_device);
+      for (const id of ["microphone_gain", "sound_gain"]) {
+        if (!byId(id).matches(":active")) level(id, s.routing[id]);
+      }
+    }
+    byId("microphone-status").textContent = s.microphone;
+    byId("lighting").hidden = !s.lighting;
+    if (s.lighting && revision !== s.revision) {
+      revision = s.revision;
+      level("brightness", s.lighting.brightness);
+      for (const [name, button] of colorFields) {
+        setColor(button, s.lighting.colors[name]);
+      }
+    }
+  }
+  for (const id of ["port", "input_device", "monitor_device", "microphone_gain", "sound_gain"]) {
+    byId(id).onchange = () => panel.change(id, byId(id).value);
+  }
+  for (const id of ["microphone_gain", "sound_gain", "brightness"]) {
+    byId(id).oninput = () => {
+      level(id, byId(id).valueAsNumber);
+    };
+  }
+  for (const id of ["connect", "disconnect", "refresh"]) {
+    byId(id).onclick = () => panel.change(id, id === "connect" ? byId("port").value : "");
+  }
+  byId("autostart").onchange = () => panel.change("autostart", String(byId("autostart").checked));
+  byId("save-lighting").onclick = () => panel.save_lighting(byId("brightness").valueAsNumber,
+    Object.fromEntries(Array.from(colorFields, ([name, button]) => [name, button.value])));
+  panel.color_chosen.connect((name, value) => {
+    setColor(colorFields.get(name), value);
+  });
+  panel.invalid_color.connect(name => byId(name).focus());
+  panel.state_changed.connect(render);
+  render();
+  document.body.dataset.ready = "true";
+});

@@ -1,10 +1,5 @@
 from pathlib import Path
 
-import pytest
-from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QFileDialog, QLineEdit, QListWidget, QPushButton
-from pytestqt.qtbot import QtBot
-
 from application.desktop.ui.application_picker import ApplicationPicker
 from application.desktop.application_catalog import ApplicationCandidate
 
@@ -23,49 +18,47 @@ class Catalog:
         )
 
 
-def test_running_application_can_be_selected(qtbot: QtBot) -> None:
-    picker = ApplicationPicker(Catalog())
-    qtbot.addWidget(picker.widget)
-    picker.prepare()
-    running = picker.widget.findChild(QListWidget, "running_applications")
-    running.setCurrentRow(0)
-    qtbot.mouseClick(picker.widget.findChild(QPushButton, "select_running"), Qt.LeftButton)
-
-    assert picker.selection() == (Path("C:/Apps/Player.exe"), "Player — Music")
+def test_running_application_can_be_selected(in_next_dialog):
+    def choose(page):
+        page.change("#apps", 0)
+        page.click("#select")
+    in_next_dialog(choose)
+    assert ApplicationPicker(Catalog()).choose() == Path("C:/Apps/Player.exe")
 
 
-def test_other_application_search_filters_installed_names(qtbot: QtBot) -> None:
-    picker = ApplicationPicker(Catalog())
-    qtbot.addWidget(picker.widget)
-    picker.prepare()
-    qtbot.mouseClick(picker.widget.findChild(QPushButton, "other_application"), Qt.LeftButton)
-    search = picker.widget.findChild(QLineEdit, "application_search")
-    search.setText("Auda")
-    results = picker.widget.findChild(QListWidget, "installed_applications")
-
-    assert results.count() == 1
-    assert "Audacity" in results.item(0).text()
-    results.setCurrentRow(0)
-    qtbot.mouseClick(picker.widget.findChild(QPushButton, "select_installed"), Qt.LeftButton)
-    assert picker.selection() == (Path("C:/Apps/Audacity.exe"), "Audacity")
+def test_other_application_search_filters_installed_names(in_next_dialog):
+    def choose(page):
+        page.click("#other")
+        page.expect("#search", "el.hidden", False)
+        page.change("#search", "Auda", "input")
+        page.expect("#apps", "el.options.length", 1)
+        assert "Audacity" in page.element("#apps", "el.options[0].text")
+        page.change("#apps", 0)
+        page.click("#select")
+    in_next_dialog(choose)
+    assert ApplicationPicker(Catalog()).choose() == Path("C:/Apps/Audacity.exe")
 
 
-def test_cancel_keeps_selection_empty(qtbot: QtBot) -> None:
-    picker = ApplicationPicker(Catalog())
-    qtbot.addWidget(picker.widget)
-    picker.prepare()
-    picker.widget.reject()
-    assert picker.selection() is None
+def test_cancel_keeps_selection_empty(in_next_dialog):
+    in_next_dialog(lambda page: page.click("#cancel"))
+    assert ApplicationPicker(Catalog()).choose() is None
 
 
-def test_manual_executable_fallback(qtbot: QtBot, monkeypatch: pytest.MonkeyPatch) -> None:
-    picker = ApplicationPicker(Catalog())
-    qtbot.addWidget(picker.widget)
-    picker.prepare()
-    qtbot.mouseClick(picker.widget.findChild(QPushButton, "other_application"), Qt.LeftButton)
-    monkeypatch.setattr(
-        QFileDialog, "getOpenFileName",
-        lambda *args: (r"C:\Tools\Custom.exe", "Программы (*.exe)"),
-    )
-    qtbot.mouseClick(picker.widget.findChild(QPushButton, "browse_application"), Qt.LeftButton)
-    assert picker.selection() == (Path(r"C:\Tools\Custom.exe"), "Custom")
+def test_manual_executable_fallback(in_next_dialog, monkeypatch, tmp_path):
+    from application.desktop.ui.file_dialog import FileDialog
+    path = tmp_path / "Custom.exe"
+    path.touch()
+    original = FileDialog.choose
+    def open_exe(dialog):
+        def select_file(page):
+            page.change("#path", str(path))
+            page.click("#open")
+        in_next_dialog(select_file)
+        return original(dialog)
+    monkeypatch.setattr(FileDialog, "choose", open_exe)
+    def browse(page):
+        page.click("#other")
+        page.expect("#browse", "el.hidden", False)
+        page.click("#browse")
+    in_next_dialog(browse)
+    assert ApplicationPicker(Catalog()).choose() == path

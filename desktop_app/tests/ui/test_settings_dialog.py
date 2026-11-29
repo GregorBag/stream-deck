@@ -1,4 +1,4 @@
-from PySide6.QtWidgets import QComboBox, QGroupBox, QLabel, QSlider
+import pytest
 from pytestqt.qtbot import QtBot
 
 from application.audio.routing_models import AudioDeviceDescriptor, AudioRoutingStatus
@@ -52,109 +52,34 @@ def make_dialog(qtbot: QtBot) -> tuple[SettingsDialog, FakeController]:
     return dialog, controller
 
 
-def test_dialog_builds_cyrillic_virtual_microphone_controls(qtbot: QtBot) -> None:
-    dialog, controller = make_dialog(qtbot)
-
-    dialog.open()
-
-    group = dialog.widget.findChild(QGroupBox, "virtual_microphone_group")
-    input_combo = dialog.widget.findChild(QComboBox, "input_device_combo")
-    monitor_combo = dialog.widget.findChild(QComboBox, "monitor_device_combo")
-    microphone_slider = dialog.widget.findChild(QSlider, "microphone_gain_slider")
-    sound_slider = dialog.widget.findChild(QSlider, "sound_gain_slider")
-
-    assert group.title() == "Виртуальный микрофон"
-    assert input_combo.itemData(0) is None
-    assert input_combo.currentData() == "02"
-    assert input_combo.itemText(1) != input_combo.itemText(2)
-    assert monitor_combo.currentData() is None
-    assert (microphone_slider.minimum(), microphone_slider.maximum()) == (0, 100)
-    assert (microphone_slider.value(), sound_slider.value()) == (40, 70)
-    assert controller.input_values == []
-    assert controller.monitor_values == []
-    assert controller.microphone_values == []
-    assert controller.sound_values == []
-
-
-def test_user_changes_use_none_for_system_default_and_scaled_gains(qtbot: QtBot) -> None:
+def test_audio_settings_and_refresh(qtbot, stage_browser, monkeypatch):
     dialog, controller = make_dialog(qtbot)
     dialog.open()
-    input_combo = dialog.widget.findChild(QComboBox, "input_device_combo")
-    sound_slider = dialog.widget.findChild(QSlider, "sound_gain_slider")
-
-    input_combo.setCurrentIndex(0)
-    sound_slider.setValue(25)
-
-    assert controller.input_values == [None]
-    assert controller.sound_values == [0.25]
-
-
-def test_dialog_displays_every_virtual_microphone_status(qtbot: QtBot) -> None:
-    dialog, _ = make_dialog(qtbot)
-    label = dialog.widget.findChild(QLabel, "virtual_microphone_status")
-    states = (
-        AudioRoutingStatus("active", "Активен"),
-        AudioRoutingStatus("cable_missing", "VB-CABLE не найден"),
-        AudioRoutingStatus("microphone_missing", "Микрофон недоступен"),
-        AudioRoutingStatus("monitor_missing", "Мониторинг недоступен"),
-        AudioRoutingStatus("pipeline_error", "Ошибка аудиопотока"),
-    )
-
-    for state in states:
-        dialog.set_virtual_microphone_status(state)
-        assert label.text() == state.message
-        assert label.property("status_code") == state.code
-
-
-def test_missing_selected_device_remains_visible_and_selected(qtbot: QtBot) -> None:
-    dialog, controller = make_dialog(qtbot)
-    controller.settings = AudioRoutingSettings("disconnected", None, 0.4, 0.7)
-
-    dialog.open()
-
-    input_combo = dialog.widget.findChild(QComboBox, "input_device_combo")
-    assert input_combo.currentData() == "disconnected"
-    assert input_combo.currentText() == "Недоступно — disconnected"
-    assert controller.input_values == []
-
-
-def test_gain_readouts_follow_edits_and_refresh_without_saving(qtbot: QtBot) -> None:
-    dialog, controller = make_dialog(qtbot)
-    dialog.open()
-    microphone_value = dialog.widget.findChild(QLabel, "microphone_gain_value")
-    sound_value = dialog.widget.findChild(QLabel, "sound_gain_value")
-    assert microphone_value is not None
-    assert sound_value is not None
-    assert (microphone_value.text(), sound_value.text()) == ("40%", "70%")
-    slider = dialog.widget.findChild(QSlider, "sound_gain_slider")
-
-    slider.setValue(25)
-
-    assert sound_value.text() == "25%"
-    assert controller.sound_values == [0.25]
-    controller.settings = AudioRoutingSettings("02", None, 1.0, 0.0)
+    page = stage_browser(dialog.widget)
+    page.expect("#input_device", "el.value", "02")
+    assert page.element("#input_device", "el.options[1].text !== el.options[2].text")
+    page.expect("#monitor_device", "el.value", "")
+    page.expect("#microphone_gain + output", "el.value", "40%")
+    page.expect("#sound_gain + output", "el.value", "70%")
+    assert not controller.input_values and not controller.sound_values
+    page.change("#input_device", "")
+    page.change("#sound_gain", 25)
+    qtbot.waitUntil(lambda: controller.input_values == [None] and controller.sound_values == [.25])
+    page.expect("#sound_gain + output", "el.value", "25%")
+    controller.settings = AudioRoutingSettings("disconnected", None, 1.0, 0.0)
     dialog.refresh()
-    assert (microphone_value.text(), sound_value.text()) == ("100%", "0%")
-    assert controller.microphone_values == []
-    assert controller.sound_values == [0.25]
-
-
-def test_failed_gain_change_restores_slider_and_readout(qtbot: QtBot, monkeypatch) -> None:
-    dialog, controller = make_dialog(qtbot)
-    dialog.open()
-
-    def fail(value: float) -> None:
+    page.expect("#input_device", "el.selectedOptions[0].text", "Недоступно — disconnected")
+    page.expect("#microphone_gain + output", "el.value", "100%")
+    def fail(value):
         raise OSError("Недоступно")
-
     monkeypatch.setattr(controller, "set_sound_gain", fail)
-    slider = dialog.widget.findChild(QSlider, "sound_gain_slider")
-    slider.setValue(25)
-
-    readout = dialog.widget.findChild(QLabel, "sound_gain_value")
-    assert slider.value() == 70
-    assert readout is not None
-    assert readout.text() == "70%"
-
+    page.change("#sound_gain", 50)
+    page.expect("#sound_gain", "el.valueAsNumber", 0)
+    for code, message in [("active","Активен"), ("cable_missing","VB-CABLE не найден"),
+                          ("microphone_missing","Микрофон недоступен"), ("monitor_missing","Мониторинг недоступен"),
+                          ("pipeline_error","Ошибка аудиопотока")]:
+        dialog.set_virtual_microphone_status(AudioRoutingStatus(code, message))
+        page.expect("#microphone-status", "el.textContent", "" if code == "active" else message)
 
 
 def make_lighting_dialog(qtbot, tmp_path):
@@ -170,84 +95,100 @@ def make_lighting_dialog(qtbot, tmp_path):
     return dialog, controller, repository, errors
 
 
-def test_rgb_controls_save_three_mute_colors_and_brightness(qtbot, tmp_path):
-    from PySide6.QtWidgets import QLineEdit, QPushButton
-    from panel.host.lighting import RgbColor
+@pytest.mark.parametrize("width,height", [(880,565), (1280,845)])
+def test_lighting_save_and_palette(qtbot, stage_browser, tmp_path, monkeypatch, in_next_dialog, width, height):
+    from panel.host.lighting import LightingSettings, RgbColor
     dialog, controller, repository, errors = make_lighting_dialog(qtbot, tmp_path)
-    slider = dialog.widget.findChild(QSlider, "lighting_brightness_slider")
-    assert slider.maximum() == 50
-    assert slider.value() == 50
-    for name, color in (("mute_active", "#123456"), ("mute_muted", "#ABCDEF"), ("mute_unassigned", "#102030")):
-        dialog.widget.findChild(QLineEdit, f"lighting_{name}").setText(color)
-    slider.setValue(30)
-    dialog.widget.findChild(QPushButton, "save_lighting_button").click()
-    saved = repository.load()
-    assert saved == controller.lighting_settings()
-    assert saved.mute_active == RgbColor(18, 52, 86)
-    assert saved.mute_muted == RgbColor(171, 205, 239)
-    assert saved.mute_unassigned == RgbColor(16, 32, 48)
-    assert saved.brightness == 0.3
-    assert errors == []
+    dialog.widget.resize(width, height)
+    page = stage_browser(dialog.widget)
+    assert page.evaluate("document.querySelector('main').scrollWidth <= innerWidth")
+    assert page.evaluate("document.querySelectorAll('#palette button.color').length") == 10
+    assert page.evaluate("""(() => {
+        const rows = [...document.querySelectorAll('#palette .row')];
+        const starts = rows.map(row => row.querySelector('button').getBoundingClientRect().left);
+        const ends = rows.map(row => {
+            const range = document.createRange();
+            range.selectNodeContents(row.querySelector('b'));
+            return range.getBoundingClientRect().right;
+        });
+        return Math.max(...starts) - Math.min(...starts) < 1
+            && Math.abs(starts[0] - Math.max(...ends) - 12) < 1;
+    })()""")
+    page.expect("#brightness", "el.max", "50")
+    page.change("#brightness", 30, "input")
+    for name, value in [("mute_active","#123456"), ("mute_muted","#ABCDEF"), ("mute_unassigned","#102030")]:
+        page.change("#" + name, value, "input")
+    selector = "#perimeter"
+    from application.desktop.ui.color_dialog import ColorDialog
+    original_run = ColorDialog.run
+    def choose(picker):
+        picker.change("#hex", "#123abc", "input")
+        picker.click("#apply")
+    def cancel(picker):
+        picker.change("#red", 255, "input")
+        picker.click("#cancel")
+    choices = iter([choose, cancel])
+    def run(dialog):
+        in_next_dialog(next(choices))
+        return original_run(dialog)
+    monkeypatch.setattr(ColorDialog, "run", run)
+    page.click(selector)
+    page.expect("#perimeter", "el.value", "#123ABC")
+    page.click(selector)
+    assert controller.lighting_settings() == repository.load() == LightingSettings()
+    page.click("#save-lighting")
+    qtbot.waitUntil(lambda: repository.load().brightness == .3)
+    saved = controller.lighting_settings()
+    assert saved == repository.load()
+    assert saved.perimeter.to_hex() == "#123ABC"
+    assert (saved.mute_active, saved.mute_muted, saved.mute_unassigned) == (
+        RgbColor(18,52,86), RgbColor(171,205,239), RgbColor(16,32,48))
+    assert not errors
 
 
-def test_invalid_rgb_does_not_save_partial_settings(qtbot, tmp_path):
-    from PySide6.QtWidgets import QLineEdit, QPushButton
+def test_settings_hover_at_bottom_keeps_labels_still(qtbot, stage_browser, tmp_path):
+    from PySide6.QtCore import QEvent, QPointF, Qt
+    from PySide6.QtGui import QMouseEvent
+    from PySide6.QtWidgets import QApplication
+    dialog, *_ = make_lighting_dialog(qtbot, tmp_path)
+    dialog.widget.resize(880, 515)
+    page = stage_browser(dialog.widget)
+    page.evaluate("window.scrollTo(0, document.documentElement.scrollHeight)")
+    page.expect("header", "el.getBoundingClientRect().bottom < 0", True)
+    geometry = """[window.scrollY, ...Array.from(document.querySelectorAll('#palette button, #palette b'),
+        el => { const r = el.getBoundingClientRect(); return [r.x, r.y, r.width, r.height] })]"""
+    before = page.evaluate(geometry)
+    for selector in ("#perimeter", "#save-lighting", "#perimeter"):
+        x, y = page.element(selector, "{ const r = el.getBoundingClientRect(); return [r.x+r.width/2, r.y+r.height/2] }")
+        target = dialog.widget.focusProxy()
+        position = QPointF(x, y)
+        QApplication.sendEvent(target, QMouseEvent(
+            QEvent.Type.MouseMove, position, target.mapToGlobal(position),
+            Qt.NoButton, Qt.NoButton, Qt.NoModifier,
+        ))
+        page.expect(selector, "el.matches(':hover')", True)
+        assert page.evaluate(geometry) == before
+
+
+def test_invalid_color_and_write_failure_preserve_draft(qtbot, tmp_path, stage_browser, monkeypatch):
     from panel.host.lighting import LightingSettings
     dialog, controller, repository, errors = make_lighting_dialog(qtbot, tmp_path)
-    dialog.widget.findChild(QLineEdit, "lighting_mute_active").setText("#112233")
-    dialog.widget.findChild(QLineEdit, "lighting_mute_muted").setText("#GG0000")
-    dialog.widget.findChild(QPushButton, "save_lighting_button").click()
-    assert controller.lighting_settings() == LightingSettings()
-    assert repository.load() == LightingSettings()
-    assert len(errors) == 1
-
-
-def test_palette_selection_updates_rgb_field_without_saving(qtbot, tmp_path, monkeypatch):
-    from PySide6.QtGui import QColor
-    from PySide6.QtWidgets import QColorDialog, QLineEdit, QPushButton
-    from panel.host.lighting import LightingSettings
-    dialog, controller, repository, errors = make_lighting_dialog(qtbot, tmp_path)
-    calls = []
-    def choose(initial, parent, title):
-        calls.append((initial.name(), title))
-        return QColor("#123ABC")
-    monkeypatch.setattr(QColorDialog, "getColor", choose)
-    dialog.widget.findChild(QPushButton, "lighting_preview_mute_active").click()
-    assert dialog.widget.findChild(QLineEdit, "lighting_mute_active").text() == "#123ABC"
-    assert len(calls) == 1
-    assert controller.lighting_settings() == LightingSettings()
-    assert repository.load() == LightingSettings()
-    assert errors == []
-
-
-def test_cancelling_palette_preserves_input(qtbot, tmp_path, monkeypatch):
-    from PySide6.QtGui import QColor
-    from PySide6.QtWidgets import QColorDialog, QLineEdit, QPushButton
-    dialog, _, _, _ = make_lighting_dialog(qtbot, tmp_path)
-    edit = dialog.widget.findChild(QLineEdit, "lighting_perimeter")
-    previous = edit.text()
-    monkeypatch.setattr(QColorDialog, "getColor", lambda *args: QColor())
-    dialog.widget.findChild(QPushButton, "lighting_preview_perimeter").click()
-    assert edit.text() == previous
-
-
-def test_failed_lighting_save_preserves_controller_state_and_input(qtbot, tmp_path, monkeypatch):
-    from PySide6.QtWidgets import QLineEdit, QPushButton
-    from panel.host.lighting import LightingSettings
-    dialog, controller, repository, errors = make_lighting_dialog(qtbot, tmp_path)
+    page = stage_browser(dialog.widget)
+    page.change("#perimeter", "#GG0000", "input")
+    page.click("#save-lighting")
+    qtbot.waitUntil(lambda: len(errors) == 1)
+    page.expect("#perimeter", "el === document.activeElement", True)
     def fail(settings):
         raise OSError("write failed")
     monkeypatch.setattr(repository, "save", fail)
-    edit = dialog.widget.findChild(QLineEdit, "lighting_perimeter")
-    edit.setText("#123456")
-    dialog.widget.findChild(QPushButton, "save_lighting_button").click()
-    assert controller.lighting_settings() == LightingSettings()
-    assert edit.text() == "#123456"
-    assert len(errors) == 1
+    page.change("#perimeter", "#112233", "input")
+    page.click("#save-lighting")
+    qtbot.waitUntil(lambda: len(errors) == 2)
+    assert controller.lighting_settings() == repository.load() == LightingSettings()
+    page.expect("#perimeter", "el.value", "#112233")
 
 
-
-def test_port_refresh_preserves_pending_color_input_and_missing_selection(qtbot, tmp_path):
+def test_port_refresh_preserves_pending_color_input_and_missing_selection(qtbot, tmp_path, stage_browser):
     from types import SimpleNamespace
     from PySide6.QtWidgets import QLineEdit, QPushButton
     from application.controllers.settings_controller import SettingsController
@@ -263,15 +204,36 @@ def test_port_refresh_preserves_pending_color_input_and_missing_selection(qtbot,
     dialog = SettingsDialog(controller, lambda *args: None)
     qtbot.addWidget(dialog.widget)
     dialog.open()
-    combo = dialog.widget.findChild(QComboBox, "panel_port_combo")
-    combo.setCurrentIndex(combo.findData("COM3"))
-    edit = dialog.widget.findChild(QLineEdit, "lighting_perimeter")
-    edit.setText("#123456")
+    page = stage_browser(dialog.widget)
+    page.change("#port", "COM3")
+    assert page.evaluate("""(() => {
+        const center = el => { const r = el.getBoundingClientRect(); return r.y + r.height / 2; };
+        const status = center(document.querySelector('#panel-status'));
+        return [...document.querySelectorAll('#connection button')].every(el => Math.abs(center(el) - status) <= 1);
+    })()""")
+    qtbot.waitUntil(lambda: dialog.state["port"] == "COM3")
+    page.change("#perimeter", "#123456", "input")
     panel.ports = ()
     dialog.refresh_panel_ports()
-    assert combo.currentData() == "COM3"
-    assert "Недоступен" in combo.currentText()
-    assert edit.text() == "#123456"
+    page.expect("#port", "el.selectedOptions[0].text", "Недоступен — COM3")
+    page.expect("#perimeter", "el.value", "#123456")
     assert selected == []
-    dialog.widget.findChild(QPushButton, "connect_panel_button").click()
-    assert selected == ["COM3"]
+    page.click("#connect")
+    qtbot.waitUntil(lambda: selected == ["COM3"])
+
+def test_color_surface_and_exact_inputs(dialog_browser):
+    from application.desktop.ui.color_dialog import ColorDialog
+    from panel.host.lighting import RgbColor
+
+    dialog = ColorDialog(RgbColor.parse("#224466"))
+    page = dialog_browser(dialog)
+    page.expect("#hex", "el.value", "#224466")
+    page.change("#hex", "#12", "input")
+    page.expect("#apply", "el.disabled", True)
+    page.change("#red", 255, "input")
+    page.expect("#hex", "el.value", "#FF4466")
+    page.click("#hue")
+    page.click("#plane")
+    assert abs(int(page.element("#red", "el.value")) - 64) <= 2
+    assert abs(int(page.element("#green", "el.value")) - 128) <= 2
+    assert abs(int(page.element("#blue", "el.value")) - 128) <= 2

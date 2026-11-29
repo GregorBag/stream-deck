@@ -54,7 +54,6 @@ def apply_theme(application: QApplication) -> None:
     stylesheet = asset_path("synthwave.qss").read_text(encoding="utf-8")
     stylesheet = stylesheet.replace("__DOWN_ARROW__", f'"{asset_path("chevron_down.svg").as_posix()}"')
     stylesheet = stylesheet.replace("__CHECK_MARK__", f'"{asset_path("check_mark.svg").as_posix()}"')
-    stylesheet = stylesheet.replace("__HEADER_GRID__", f'"{asset_path("synthwave_grid.svg").as_posix()}"')
     application.setStyleSheet(stylesheet)
     application.setWindowIcon(QIcon(str(asset_path("avatar.png"))))
     application.setProperty("synthwave_theme", True)
@@ -80,7 +79,6 @@ def create_volume_indicator(index: int) -> QProgressBar:
     indicator.setTextVisible(False)
     indicator.setFixedWidth(16)
     indicator.setAccessibleName(f"Установленная громкость канала {index + 1}")
-    indicator.setToolTip("Установленная громкость канала")
     return indicator
 
 
