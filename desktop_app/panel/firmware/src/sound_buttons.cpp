@@ -14,6 +14,10 @@ constexpr uint8_t sound_button_count = row_count * sound_column_count;
 constexpr uint8_t preset_button_offset = sound_button_count + row_count;
 constexpr uint8_t button_count = preset_button_offset + row_count;
 constexpr unsigned long debounce_ms = 25;
+constexpr uint8_t fader_pins[] = {A0, A1, A2, A3};
+constexpr unsigned long fader_interval_ms = 5;
+constexpr uint8_t fader_sample_count = 5;
+constexpr int fader_threshold = 10;
 constexpr char hello[] = "HELLO DJ_POLTORASHKA 1";
 constexpr uint8_t max_line_length = 192;
 constexpr uint8_t led_data_pin = 2;
@@ -33,6 +37,10 @@ Adafruit_NeoPixel button_leds(button_count, led_data_pin, NEO_GRB + NEO_KHZ800);
 
 uint16_t raw_buttons = 0;
 uint16_t stable_buttons = 0;
+int fader_values[sizeof(fader_pins)] = {};
+int fader_samples[sizeof(fader_pins)][fader_sample_count] = {};
+uint8_t fader_sample_index = 0;
+unsigned long last_fader_scan = 0;
 unsigned long changed_at[button_count] = {};
 bool session_started = false;
 char serial_line[max_line_length + 1];
@@ -73,12 +81,42 @@ void send_state() {
     buttons >>= 4;
   }
 
-  // Version 1 requires four fader fields. Fixed positions do not move the faders.
-  Serial.print(F("STATE 0 0 0 0 "));
+  Serial.print(F("STATE "));
+  for (const int value : fader_values) {
+    Serial.print(value);
+    Serial.print(' ');
+  }
   Serial.println(mask);
 }
 
-void update_buttons() {
+bool scan_faders(bool initial) {
+  bool changed = false;
+  for (uint8_t index = 0; index < sizeof(fader_pins); ++index) {
+    const int sample = analogRead(fader_pins[index]);
+    auto& samples = fader_samples[index];
+    if (initial) {
+      for (int& reading : samples) {
+        reading = sample;
+      }
+    }
+    samples[fader_sample_index] = sample;
+    int sum = 0;
+    for (const int reading : samples) {
+      sum += reading;
+    }
+    const int value = sum / fader_sample_count;
+    const int previous = fader_values[index];
+    if (initial || abs(value - previous) >= fader_threshold
+        || (value != previous && (value == 0 || value == 1023))) {
+      fader_values[index] = value;
+      changed = true;
+    }
+  }
+  fader_sample_index = (fader_sample_index + 1) % fader_sample_count;
+  return changed;
+}
+
+bool update_buttons() {
   const uint16_t sampled_buttons = scan_buttons();
   const unsigned long now = millis();
   const uint16_t previous_buttons = stable_buttons;
@@ -94,9 +132,7 @@ void update_buttons() {
   }
   raw_buttons = sampled_buttons;
 
-  if (stable_buttons != previous_buttons && session_started) {
-    send_state();
-  }
+  return stable_buttons != previous_buttons;
 }
 
 int8_t hex_value(char digit) {
@@ -160,6 +196,8 @@ void receive_led_frame(const char* field) {
 void handle_line(const char* line) {
   if (strcmp(line, hello) == 0) {
     session_started = true;
+    scan_faders(true);
+    last_fader_scan = millis();
     Serial.println(hello);
     send_state();
     return;
@@ -232,7 +270,16 @@ void setup() {
 }
 
 void loop() {
-  update_buttons();
+  const bool buttons_changed = update_buttons();
+  bool faders_changed = false;
+  const unsigned long now = millis();
+  if (now - last_fader_scan >= fader_interval_ms) {
+    last_fader_scan = now;
+    faders_changed = scan_faders(false);
+  }
+  if (session_started && (buttons_changed || faders_changed)) {
+    send_state();
+  }
   receive_serial();
   // Pixel updates temporarily disable interrupts, so wait for a gap in serial traffic.
   if (led_update_pending && micros() - last_serial_byte_at >= serial_idle_us) {
