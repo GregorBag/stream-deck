@@ -2,7 +2,10 @@
 
 from collections.abc import Callable
 from dataclasses import replace
+from pathlib import Path
 from typing import TYPE_CHECKING
+
+from PySide6.QtCore import QSettings
 
 from application.desktop.autostart import WindowsAutostart
 from application.audio.routing_models import AudioDeviceDescriptor
@@ -29,9 +32,11 @@ class SettingsController:
         initial_lighting_settings: LightingSettings | None = None,
         panel_coordinator: "PanelCoordinator | None" = None,
         on_lighting_change: Callable[[LightingSettings], None] | None = None,
+        panel_settings_path: Path | None = None,
     ) -> None:
         self._autostart = autostart
         self._panel_coordinator = panel_coordinator
+        self._panel_settings_path = panel_settings_path
         self._on_lighting_change = on_lighting_change or (lambda settings: None)
         self._lighting_repository = lighting_repository
         self._lighting_settings = initial_lighting_settings or (
@@ -72,6 +77,27 @@ class SettingsController:
 
     def select_panel_port(self, name: str | None) -> None:
         if self._panel_coordinator:
+            if name is not None and (not isinstance(name, str) or not name.strip()):
+                raise ValueError("Требуется имя порта или None")
+            if self._panel_settings_path is not None:
+                settings = QSettings(str(self._panel_settings_path), QSettings.IniFormat)
+                if name is None:
+                    settings.remove("port")
+                else:
+                    settings.setValue("port", name)
+                settings.sync()
+                if settings.status() != QSettings.NoError:
+                    raise OSError("Не удалось сохранить выбор порта панели")
+            self._panel_coordinator.select_port(name)
+
+    def restore_panel_connection(self) -> None:
+        if self._panel_coordinator is None or self._panel_settings_path is None:
+            return
+        settings = QSettings(str(self._panel_settings_path), QSettings.IniFormat)
+        name = settings.value("port")
+        if settings.status() != QSettings.NoError:
+            raise OSError("Не удалось прочитать настройки подключения панели")
+        if name is not None:
             self._panel_coordinator.select_port(name)
 
     def refresh_panel_ports(self) -> None:

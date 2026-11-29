@@ -97,7 +97,10 @@ class SettingsDialog(WebPanel):
         elif action == "refresh":
             controller.refresh_panel_ports()
         elif action in ("connect", "disconnect"):
-            controller.select_panel_port(value or None)
+            try:
+                controller.select_panel_port(value or None)
+            except (OSError, ValueError) as error:
+                self._show_error("Подключение панели", str(error))
         elif action == "autostart":
             try:
                 enabled = controller.set_autostart_enabled(value == "true")

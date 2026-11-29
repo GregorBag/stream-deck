@@ -327,6 +327,7 @@ def build_application(data_root: Path | None = None) -> RunningApplication:
         lighting_repository=lighting_repository,
         initial_lighting_settings=lighting_settings,
         panel_coordinator=panel_coordinator,
+        panel_settings_path=paths.root / "panel.ini",
         on_lighting_change=lambda settings: refresh_panel_lighting(),
     )
     settings_controller_reference.append(settings_controller)
@@ -370,6 +371,7 @@ def build_application(data_root: Path | None = None) -> RunningApplication:
         sound_playback=sound_playback,
         quit_application=application.quit,
         on_configuration_change=refresh_panel_lighting,
+        restore_panel_connection=settings_controller.restore_panel_connection,
     )
     controller_reference.append(app_controller)
     refresh_panel_lighting()

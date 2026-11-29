@@ -39,6 +39,7 @@ class AppController:
         sound_playback,
         quit_application,
         on_configuration_change=None,
+        restore_panel_connection=None,
     ):
         self._configuration_service = configuration_service
         self._editor = editor
@@ -51,6 +52,7 @@ class AppController:
         self._audio_coordinator = audio_coordinator
         self._sound_playback = sound_playback
         self._quit_application = quit_application
+        self._restore_panel_connection = restore_panel_connection
         self._on_configuration_change = on_configuration_change or (lambda stored: None)
         self._audio_states: dict[int, ChannelAudioUpdate] = {}
         self._audio_revision = 0
@@ -80,6 +82,11 @@ class AppController:
         self._tray.show()
         if not background:
             self._main_window.show()
+        if self._restore_panel_connection is not None:
+            try:
+                self._restore_panel_connection()
+            except (OSError, ValueError) as error:
+                self._dialogs.show_error("Подключение панели", str(error))
 
     def show_main_window(self) -> None:
         self._main_window.show_page("configuration")

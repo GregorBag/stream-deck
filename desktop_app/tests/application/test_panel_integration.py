@@ -13,7 +13,7 @@ from test_bootstrap import (
 )
 
 
-def build_running(qtbot, tmp_path, monkeypatch):
+def build_running(qtbot, tmp_path, monkeypatch, *, port_provider=None, before_open=None):
     transports = []
     class RecordingTransport(EmulatedPanelTransport):
         def __init__(self):
@@ -23,11 +23,15 @@ def build_running(qtbot, tmp_path, monkeypatch):
             self.sent.append(data)
             return super().write(data)
     def factory(name):
+        if before_open:
+            before_open(name)
         transport = RecordingTransport()
         transports.append(transport)
         return transport
     def coordinator(on_events, on_status, **kwargs):
-        return PanelCoordinator(on_events, on_status, factory=factory, port_provider=lambda: (PanelPort(EMULATOR_PORT, "Имитатор платы"),), poll_interval_ms=5, **kwargs)
+        return PanelCoordinator(on_events, on_status, factory=factory,
+                                port_provider=port_provider or (lambda: (PanelPort(EMULATOR_PORT, "Имитатор платы"),)),
+                                poll_interval_ms=5, **kwargs)
     monkeypatch.setattr(bootstrap, "WindowsAutostart", lambda *args: SimpleNamespace(is_enabled=lambda: False))
     monkeypatch.setattr(bootstrap, "QtAudioDeviceRegistry", RecordingDeviceRegistry)
     monkeypatch.setattr(bootstrap, "AudioRoutingService", RecordingRoutingService)
@@ -38,6 +42,47 @@ def build_running(qtbot, tmp_path, monkeypatch):
     running = bootstrap.build_application(tmp_path)
     running.controller.start(background=True, draft_available=False)
     return running, transports
+
+
+def test_restart_reconnects_to_saved_port_until_manually_disconnected(qtbot, tmp_path, monkeypatch):
+    ports = [PanelPort("COM7", "USB")]
+    attempted = []
+
+    def open_port(name):
+        attempted.append(name)
+        if not ports:
+            raise OSError("Плата отключена")
+
+    def start():
+        return build_running(qtbot, tmp_path, monkeypatch, port_provider=lambda: tuple(ports), before_open=open_port)[0]
+
+    running = start()
+    try:
+        assert running.panel_coordinator.selected_port is None
+        running.settings_dialog.change("connect", "COM7")
+        qtbot.waitUntil(lambda: running.panel_coordinator.status.code == "connected")
+    finally:
+        running.close()
+
+    ports.clear()
+    running = start()
+    try:
+        qtbot.waitUntil(lambda: running.panel_coordinator.status.code == "reconnecting")
+        ports.append(PanelPort("COM7", "USB"))
+        qtbot.waitUntil(lambda: running.panel_coordinator.status.code == "connected")
+        assert len(attempted) >= 3 and set(attempted) == {"COM7"}
+        running.settings_dialog.refresh()
+        assert running.settings_dialog.state["port"] == "COM7"
+        running.settings_dialog.change("disconnect", "")
+        qtbot.waitUntil(lambda: running.panel_coordinator.status.code == "disconnected")
+    finally:
+        running.close()
+
+    running = start()
+    try:
+        assert running.panel_coordinator.selected_port is None
+    finally:
+        running.close()
 
 
 def connect_emulator(qtbot, running, stage_browser):
