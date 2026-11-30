@@ -5,12 +5,10 @@ from pathlib import Path
 from PySide6.QtCore import QByteArray, QRectF, Qt
 from PySide6.QtGui import QColor, QFont, QIcon, QPainter, QPainterPath, QPalette, QPixmap
 from PySide6.QtSvg import QSvgRenderer
-from PySide6.QtWidgets import QApplication, QProgressBar, QWidget
+from PySide6.QtWidgets import QApplication
 
 
 _ASSETS = Path(__file__).parent / "assets"
-_ACCENTS = ("cyan", "pink", "cyan", "violet")
-_ACCENT_COLORS = {"cyan": "#39d9f4", "pink": "#f448bd", "violet": "#a16aff"}
 _ICON_PATHS = {
     "sliders": '<path d="M4 6h16M4 12h16M4 18h16"/><path d="M8 3v6m8 0v6M10 15v6"/>',
     "panel": '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
@@ -57,29 +55,6 @@ def apply_theme(application: QApplication) -> None:
     application.setStyleSheet(stylesheet)
     application.setWindowIcon(QIcon(str(asset_path("avatar.png"))))
     application.setProperty("synthwave_theme", True)
-
-
-def set_accent(widget: QWidget, index: int) -> None:
-    role = widget.property("role")
-    accent = "pink" if role in ("channel", "volume_indicator") else "violet" if role == "preset" else "cyan"
-    widget.setProperty("accent", accent)
-
-
-def accent_color(index: int) -> str:
-    return _ACCENT_COLORS[_ACCENTS[index % len(_ACCENTS)]]
-
-
-def create_volume_indicator(index: int) -> QProgressBar:
-    indicator = QProgressBar()
-    indicator.setProperty("role", "volume_indicator")
-    set_accent(indicator, index)
-    indicator.setOrientation(Qt.Vertical)
-    indicator.setRange(0, 100)
-    indicator.setValue(0)
-    indicator.setTextVisible(False)
-    indicator.setFixedWidth(16)
-    indicator.setAccessibleName(f"Установленная громкость канала {index + 1}")
-    return indicator
 
 
 def icon_svg(name: str, color: str = "#b9b6f5") -> str:
