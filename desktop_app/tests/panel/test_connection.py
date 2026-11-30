@@ -43,7 +43,7 @@ def test_connection_handshake_buttons_lighting_and_explicit_disconnect():
     now[0] = 2
     connection.poll(2)
     transport = transports[0]
-    assert transport.board.lighting(2) == lights
+    assert transport.board.lighting(2).colors == ((0, 0, 0),) * 24
     transport.press_button(15)
     assert connection.poll(2).result.events == (PresetPressed(3),)
     for value in (500, 1000, 1500):
@@ -51,6 +51,7 @@ def test_connection_handshake_buttons_lighting_and_explicit_disconnect():
         connection.poll(value)
         connection.set_lighting(lights, value)
     assert sum(data.startswith(b"LEDS ") for data in transport.sent) == 1
+    assert transport.board.lighting(1500) == lights
     changed = replace(lights, colors=((100, 0, 0), *lights.colors[1:]))
     connection.set_lighting(changed, 1500)
     assert transport.board.lighting(1500) == changed

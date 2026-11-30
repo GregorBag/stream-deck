@@ -32,6 +32,8 @@ constexpr unsigned long serial_idle_us = 2000;
 constexpr unsigned long connection_timeout_ms = 2000;
 constexpr unsigned long standby_period_ms = 1000;
 constexpr unsigned long standby_frame_ms = 10;
+constexpr uint8_t fade_steps = 90;
+constexpr unsigned long fade_step_ms = 10;
 
 // SW numbers in physical order from DIN.
 constexpr uint8_t button_led_order[button_count] = {
@@ -60,6 +62,10 @@ unsigned long standby_started_at = 0;
 uint8_t white_level = 128;  // Default brightness is 50%.
 uint8_t standby_frame = 0;
 uint8_t standby_level = 0;
+uint8_t target_rgb[frame_component_count] = {};
+bool awaiting_led_frame = true;
+unsigned long fade_started_at = 0;
+uint8_t fade_step = fade_steps;
 
 void set_standby_perimeter(uint8_t level) {
   standby_level = level;
@@ -179,6 +185,18 @@ int8_t hex_value(char digit) {
   return -1;
 }
 
+void render_connected_lighting(uint8_t step) {
+  for (uint8_t pixel = 0; pixel < led_count; ++pixel) {
+    const uint8_t logical_pixel = pixel < button_count
+        ? perimeter_led_count + button_led_order[pixel] - 1 : pixel - button_count;
+    const uint8_t* rgb = &target_rgb[logical_pixel * rgb_components];
+    panel_leds.setPixelColor(pixel, rgb[0] * step / fade_steps,
+                            rgb[1] * step / fade_steps, rgb[2] * step / fade_steps);
+  }
+  fade_step = step;
+  led_update_pending = true;
+}
+
 void receive_led_frame(const char* field) {
   const char* colors = field;
   uint8_t brightness = 0;
@@ -217,21 +235,22 @@ void receive_led_frame(const char* field) {
     rgb[component] = value;
   }
 
-  for (uint8_t pixel = 0; pixel < button_count; ++pixel) {
-    const uint8_t component = (perimeter_led_count + button_led_order[pixel] - 1) * rgb_components;
-    panel_leds.setPixelColor(pixel, rgb[component], rgb[component + 1], rgb[component + 2]);
-  }
-  for (uint8_t pixel = 0; pixel < perimeter_led_count; ++pixel) {
-    const uint8_t component = pixel * rgb_components;
-    panel_leds.setPixelColor(button_count + pixel, rgb[component], rgb[component + 1], rgb[component + 2]);
-  }
+  memcpy(target_rgb, rgb, sizeof(target_rgb));
   white_level = limit;
-  led_update_pending = true;
+  if (awaiting_led_frame) {
+    fade_started_at = millis();
+    fade_step = 0;
+    awaiting_led_frame = false;
+  }
+  render_connected_lighting(fade_step);
 }
 
 void handle_line(const char* line) {
   if (strcmp(line, hello) == 0) {
     session_started = true;
+    awaiting_led_frame = true;
+    panel_leds.clear();
+    led_update_pending = true;
     last_ping_at = millis();
     scan_faders(true);
     last_fader_scan = millis();
@@ -305,7 +324,9 @@ void setup() {
   }
   raw_buttons = stable_buttons = scan_buttons();
   panel_leds.begin();
-  enter_standby(millis());
+  // Start at the dark point of the standby cycle when power is first applied.
+  standby_started_at = millis() - standby_period_ms / 2;
+  set_standby_perimeter(0);
   Serial.begin(115200);
   Serial.println(hello);
 }
@@ -328,6 +349,12 @@ void loop() {
   }
   if (!session_started) {
     update_standby_perimeter(lighting_time);
+  } else if (!awaiting_led_frame && fade_step < fade_steps) {
+    const unsigned long elapsed_steps = (lighting_time - fade_started_at) / fade_step_ms;
+    const uint8_t step = elapsed_steps < fade_steps ? elapsed_steps : fade_steps;
+    if (step != fade_step) {
+      render_connected_lighting(step);
+    }
   }
   // Pixel updates temporarily disable interrupts, so wait for a gap in serial traffic.
   if (led_update_pending && micros() - last_serial_byte_at >= serial_idle_us) {

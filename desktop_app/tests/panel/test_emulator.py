@@ -23,7 +23,7 @@ def test_only_pings_keep_board_alive_and_leds_do_not_extend_deadline():
     visible = board.lighting(2000)
     assert not board.connected
     assert visible.colors[:8] == ((64, 64, 64),) * 8
-    assert visible.colors[8:] == leds.colors[8:]
+    assert visible.colors[8:] == ((0, 0, 0),) * 16
     assert visible.brightness_percent == 25
 
 
@@ -33,7 +33,20 @@ def test_invalid_frame_does_not_partially_overwrite_lighting():
     leds = LedUpdate(50, ((10, 20, 30),) * 24)
     board.receive(encode_message(leds), 0)
     assert board.receive(b"LEDS 50 " + b"000000" * 23 + b"GGGGGG\n", 1).errors
-    assert board.lighting(1) == leds
+    assert board.lighting(600) == leds
+
+
+def test_first_valid_frame_fades_all_pixels_and_new_targets_keep_the_progress():
+    board = PanelEmulator()
+    board.receive(encode_message(Hello()), 0)
+    leds = LedUpdate(50, ((120, 60, 30),) * 24)
+    board.receive(encode_message(leds), 400)
+    assert board.lighting(400).colors == ((0, 0, 0),) * 24
+    assert board.lighting(700).colors == ((60, 30, 15),) * 24
+    changed = LedUpdate(50, ((20, 40, 80),) * 24)
+    board.receive(encode_message(changed), 700)
+    assert board.lighting(700).colors == ((10, 20, 40),) * 24
+    assert board.lighting(1000) == changed
 
 
 def test_disconnected_changes_are_included_in_next_initial_state():

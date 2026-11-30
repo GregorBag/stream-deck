@@ -21,7 +21,8 @@ def test_handshake_syncs_state_and_lighting_with_every_byte_fragmented():
     assert simulation.session.status == "connected"
     assert simulation.board.connected
     assert simulation.states == [initial]
-    assert simulation.board.lighting(0) == update()
+    assert simulation.board.lighting(0).colors == ((0, 0, 0),) * 24
+    assert simulation.board.lighting(600) == update()
     assert simulation.events == []
     assert simulation.errors == []
 
@@ -113,7 +114,8 @@ def test_board_restart_forces_fresh_handshake_and_lighting_sync():
     simulation.set_state(PanelState((0, 0, 0, 0), 1), 10)
     simulation.restart_board(20)
     assert simulation.session.status == "connected"
-    assert simulation.board.lighting(20) == update()
+    assert simulation.board.lighting(20).colors == ((0, 0, 0),) * 24
+    assert simulation.board.lighting(620) == update()
     assert simulation.events == [SoundPressed(0)]
     assert sum(data.startswith(b"HELLO ") for data in simulation.transmitted) == 2
     assert sum(data.startswith(b"LEDS ") for data in simulation.transmitted) == 2
