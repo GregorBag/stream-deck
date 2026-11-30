@@ -24,8 +24,9 @@ constexpr char hello[] = "HELLO DJ_POLTORASHKA 1";
 constexpr uint8_t max_line_length = 192;
 constexpr uint8_t led_data_pin = 2;
 constexpr uint8_t perimeter_led_count = 8;
+constexpr uint8_t led_count = button_count + perimeter_led_count;
 constexpr uint8_t rgb_components = 3;
-constexpr uint8_t frame_component_count = (perimeter_led_count + button_count) * rgb_components;
+constexpr uint8_t frame_component_count = led_count * rgb_components;
 constexpr unsigned long serial_idle_us = 2000;
 
 // SW numbers in physical order from DIN.
@@ -35,7 +36,7 @@ constexpr uint8_t button_led_order[button_count] = {
    8,  6,  4, 2,
    7,  5,  3, 1,
 };
-Adafruit_NeoPixel button_leds(button_count, led_data_pin, NEO_GRB + NEO_KHZ800);
+Adafruit_NeoPixel panel_leds(led_count, led_data_pin, NEO_GRB + NEO_KHZ800);
 
 uint16_t raw_buttons = 0;
 uint16_t stable_buttons = 0;
@@ -182,7 +183,11 @@ void receive_led_frame(const char* field) {
 
   for (uint8_t pixel = 0; pixel < button_count; ++pixel) {
     const uint8_t component = (perimeter_led_count + button_led_order[pixel] - 1) * rgb_components;
-    button_leds.setPixelColor(pixel, rgb[component], rgb[component + 1], rgb[component + 2]);
+    panel_leds.setPixelColor(pixel, rgb[component], rgb[component + 1], rgb[component + 2]);
+  }
+  for (uint8_t pixel = 0; pixel < perimeter_led_count; ++pixel) {
+    const uint8_t component = pixel * rgb_components;
+    panel_leds.setPixelColor(button_count + pixel, rgb[component], rgb[component + 1], rgb[component + 2]);
   }
   led_update_pending = true;
 }
@@ -255,8 +260,8 @@ void setup() {
     pinMode(pin, INPUT_PULLUP);
   }
   raw_buttons = stable_buttons = scan_buttons();
-  button_leds.begin();
-  button_leds.show();
+  panel_leds.begin();
+  panel_leds.show();
   Serial.begin(115200);
   Serial.println(hello);
 }
@@ -275,7 +280,7 @@ void loop() {
   receive_serial();
   // Pixel updates temporarily disable interrupts, so wait for a gap in serial traffic.
   if (led_update_pending && micros() - last_serial_byte_at >= serial_idle_us) {
-    button_leds.show();
+    panel_leds.show();
     led_update_pending = false;
   }
 }
