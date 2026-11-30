@@ -72,15 +72,15 @@ void loop() {
 }
 
 void updateLeds() {
-  byte rightCol = COLS - 1;
+  const byte preset_row = ROWS - 1;
 
   uint32_t colorCyan = strip.Color(0, 180, 255);
   uint32_t colorGreen = strip.Color(255, 0, 0);
 
-  for (byte r = 0; r < ROWS; r++) {
-    byte ledIndex = (ROWS - 1) - r;
+  for (byte column = 0; column < COLS; ++column) {
+    const byte ledIndex = (COLS - 1) - column;
 
-    if (keyStates[r][rightCol]) {
+    if (keyStates[preset_row][column]) {
       strip.setPixelColor(ledIndex, colorGreen);
     } else {
       strip.setPixelColor(ledIndex, colorCyan);

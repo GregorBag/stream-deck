@@ -4,15 +4,17 @@
 
 namespace {
 
-constexpr uint8_t row_pins[] = {8, 7, 6, 3};
-constexpr uint8_t sound_column_pins[] = {10, 9};
-constexpr uint8_t mute_column_pin = 5;
-constexpr uint8_t preset_column_pin = 4;
+constexpr uint8_t row_pins[] = {10, 9, 5, 4}; // {8, 7, 6, 3};
+constexpr uint8_t column_pins[] = {8, 7, 6, 3}; // {10, 9, 5, 4};
 constexpr uint8_t row_count = sizeof(row_pins);
-constexpr uint8_t sound_column_count = sizeof(sound_column_pins);
-constexpr uint8_t sound_button_count = row_count * sound_column_count;
-constexpr uint8_t preset_button_offset = sound_button_count + row_count;
-constexpr uint8_t button_count = preset_button_offset + row_count;
+constexpr uint8_t column_count = sizeof(column_pins);
+constexpr uint8_t button_count = row_count * column_count;
+constexpr uint8_t button_numbers[row_count][column_count] = {
+  {1, 3, 5, 7},      // O1: sound
+  {2, 4, 6, 8},      // O2: sound
+  {9, 10, 11, 12},   // O3: mute
+  {16, 15, 14, 13},  // O4: preset
+};
 constexpr unsigned long debounce_ms = 25;
 constexpr uint8_t fader_pins[] = {A0, A1, A2, A3};
 constexpr unsigned long fader_interval_ms = 5;
@@ -54,18 +56,10 @@ uint16_t scan_buttons() {
   for (uint8_t row = 0; row < row_count; ++row) {
     pinMode(row_pins[row], OUTPUT);
     delayMicroseconds(10);
-    for (uint8_t column = 0; column < sound_column_count; ++column) {
-      if (digitalRead(sound_column_pins[column]) == LOW) {
-        buttons |= 1u << (row * sound_column_count + column);
+    for (uint8_t column = 0; column < column_count; ++column) {
+      if (digitalRead(column_pins[column]) == LOW) {
+        buttons |= 1u << (button_numbers[row][column] - 1);
       }
-    }
-    if (digitalRead(mute_column_pin) == LOW) {
-      buttons |= 1u << (sound_button_count + row);
-    }
-    if (digitalRead(preset_column_pin) == LOW) {
-      // The top preset button is on the last scanned row.
-      const uint8_t preset_index = row_count - 1 - row;
-      buttons |= 1u << (preset_button_offset + preset_index);
     }
     pinMode(row_pins[row], INPUT);
   }
@@ -257,11 +251,9 @@ void setup() {
     pinMode(pin, INPUT);
     digitalWrite(pin, LOW);
   }
-  for (const uint8_t pin : sound_column_pins) {
+  for (const uint8_t pin : column_pins) {
     pinMode(pin, INPUT_PULLUP);
   }
-  pinMode(mute_column_pin, INPUT_PULLUP);
-  pinMode(preset_column_pin, INPUT_PULLUP);
   raw_buttons = stable_buttons = scan_buttons();
   button_leds.begin();
   button_leds.show();
