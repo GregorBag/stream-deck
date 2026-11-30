@@ -72,7 +72,7 @@ class LedUpdate:
     colors: tuple[tuple[int, int, int], ...]
 
     def __post_init__(self) -> None:
-        _require_int(self.brightness_percent, 0, 50, "brightness")
+        _require_int(self.brightness_percent, 0, 100, "brightness")
         colors = tuple(tuple(color) for color in self.colors)
         if len(colors) != 24:
             raise ValueError("LEDS должен содержать 24 цвета")

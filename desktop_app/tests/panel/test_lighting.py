@@ -18,7 +18,7 @@ def test_rgb_rejects_invalid_input(text):
         RgbColor.parse(text)
 
 
-@pytest.mark.parametrize("value", (-0.1, 0.51, float("nan"), float("inf"), True))
+@pytest.mark.parametrize("value", (-0.1, 1.01, float("nan"), float("inf"), True))
 def test_brightness_rejects_invalid_values(value):
     with pytest.raises(ValueError):
         LightingSettings(brightness=value)
@@ -26,6 +26,7 @@ def test_brightness_rejects_invalid_values(value):
 
 def test_brightness_caps_all_rgb_components():
     assert RgbColor(255, 128, 20).to_rgb(0.5) == (128, 64, 10)
+    assert RgbColor(255, 128, 20).to_rgb(1) == (255, 128, 20)
     assert RgbColor(255, 128, 20).to_rgb(0) == (0, 0, 0)
 
 

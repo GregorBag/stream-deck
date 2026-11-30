@@ -10,9 +10,17 @@
 <label class="row" for="microphone_gain"><span>Громкость микрофона</span><span><input type="range" id="microphone_gain" min="0" max="100"> <output for="microphone_gain"></output></span></label><label class="row" for="sound_gain"><span>Громкость звуков</span><span><input type="range" id="sound_gain" min="0" max="100"> <output for="sound_gain"></output></span></label>
 <p id="microphone-status" role="status"></p></section>
 <section id="lighting"><h2>Подсветка панели</h2>
-<label class="row" for="brightness"><span>Общая яркость</span><span><input type="range" id="brightness" min="0" max="50"> <output for="brightness"></output></span></label>
+<div class="row"><label for="brightness">Общая яркость</label>
+<div class="brightness-controls"><input type="range" id="brightness" min="0" max="50">
+<output for="brightness"></output>
+<button type="button" id="brightness-lock" aria-pressed="false" aria-label="Яркость до 100%">
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+    <circle cx="12" cy="12" r="4"/>
+    <path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/>
+  </svg>
+</button></div></div>
 <h3 id="palette-heading">Цвета подсветки</h3>
 <div id="palette" role="group" aria-labelledby="palette-heading"></div>
-<button id="save-lighting">Сохранить подсветку</button></section>
+</section>
 <section><h2>Автозапуск</h2><label><input id="autostart" type="checkbox"> Запускать вместе с Windows</label></section>
 </main></body></html>

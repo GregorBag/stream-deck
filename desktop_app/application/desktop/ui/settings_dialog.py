@@ -3,11 +3,11 @@
 from collections import Counter
 from dataclasses import replace
 
-from PySide6.QtCore import QTimer, Signal, Slot
+from PySide6.QtCore import QTimer, Slot
 from application.desktop.ui.color_dialog import ColorDialog
 
 from application.desktop.web_page import WebPanel
-from panel.host.lighting import COLOR_LABELS, RgbColor
+from panel.host.lighting import COLOR_LABELS
 
 
 def device_options(devices, selected):
@@ -24,9 +24,6 @@ def device_options(devices, selected):
 
 
 class SettingsDialog(WebPanel):
-    color_chosen = Signal(str, str)
-    invalid_color = Signal(str)
-
     def __init__(self, controller, show_error, parent=None):
         super().__init__("settings.html", "settings_page", dict(
             autostart=False, routing=None, lighting=None, ports=[], port="",
@@ -36,6 +33,7 @@ class SettingsDialog(WebPanel):
         ), parent)
         self._controller = controller
         self._show_error = show_error
+        self._brightness_unlocked = False
 
     def open(self):
         self.refresh()
@@ -57,9 +55,9 @@ class SettingsDialog(WebPanel):
                 microphone_gain=round(settings.microphone_gain * 100), sound_gain=round(settings.sound_gain * 100),
             )
         if hasattr(self._controller, "lighting_settings"):
-            lighting = self._controller.lighting_settings()
-            changes["lighting"] = dict(brightness=round(lighting.brightness * 100),
-                                       colors={name: getattr(lighting, name).to_hex() for name in COLOR_LABELS})
+            if self._controller.lighting_settings().brightness > 0.5:
+                self._brightness_unlocked = True
+            changes["lighting"] = self._lighting_state()
         self.update(**changes)
         if self.state["has_panel"]:
             self.refresh_panel_ports(preserve_selection=False)
@@ -112,6 +110,25 @@ class SettingsDialog(WebPanel):
                     enabled = self.state["autostart"]
             self.update(autostart=enabled)
             self.state_changed.emit()
+        elif action in ("brightness", "brightness_lock"):
+            current = controller.lighting_settings()
+            unlocked = self._brightness_unlocked
+            try:
+                if action == "brightness_lock":
+                    unlocked = not unlocked
+                    brightness = current.brightness if unlocked else min(0.5, current.brightness)
+                else:
+                    percent = int(value)
+                    maximum = 100 if unlocked else 50
+                    if not 0 <= percent <= maximum:
+                        raise ValueError(f"Яркость должна быть от 0 до {maximum}%")
+                    brightness = percent / 100
+                if brightness != current.brightness:
+                    controller.set_lighting_settings(replace(current, brightness=brightness))
+                self._brightness_unlocked = unlocked
+            except (OSError, ValueError) as error:
+                self._show_error("Подсветка панели", str(error))
+            self._refresh_lighting()
         elif action in ("input_device", "monitor_device", "microphone_gain", "sound_gain"):
             routing = dict(self.state["routing"])
             try:
@@ -129,34 +146,27 @@ class SettingsDialog(WebPanel):
                 self._show_error("Виртуальный микрофон", str(error))
                 self.state_changed.emit()
 
-    @Slot(str, str)
-    def choose_color(self, name, value):
+    def _lighting_state(self):
+        lighting = self._controller.lighting_settings()
+        return dict(brightness=round(lighting.brightness * 100), unlocked=self._brightness_unlocked,
+                    colors={name: getattr(lighting, name).to_hex() for name in COLOR_LABELS})
+
+    def _refresh_lighting(self):
+        self.update(lighting=self._lighting_state(), revision=self.state["revision"] + 1)
+
+    @Slot(str)
+    def choose_color(self, name):
         if name in COLOR_LABELS:
-            QTimer.singleShot(0, self, lambda: self._choose_color(name, value))
+            QTimer.singleShot(0, self, lambda: self._choose_color(name))
 
-    def _choose_color(self, name, value):
-        try:
-            initial = RgbColor.parse(value)
-        except ValueError:
-            initial = getattr(self._controller.lighting_settings(), name)
+    def _choose_color(self, name):
+        initial = getattr(self._controller.lighting_settings(), name)
         dialog = ColorDialog(initial, self.widget)
-        if dialog.run():
-            self.color_chosen.emit(name, dialog.color.to_hex())
-
-    @Slot(int, "QVariantMap")
-    def save_lighting(self, brightness, values):
-        QTimer.singleShot(0, self, lambda: self._save_lighting(brightness, values))
-
-    def _save_lighting(self, brightness, values):
-        colors = {}
+        if not dialog.run() or dialog.color == initial:
+            return
+        current = self._controller.lighting_settings()
         try:
-            for name in COLOR_LABELS:
-                try:
-                    colors[name] = RgbColor.parse(values.get(name, "").strip())
-                except ValueError as error:
-                    self.invalid_color.emit(name)
-                    raise ValueError(f"{COLOR_LABELS[name]}: {error}") from error
-            settings = replace(self._controller.lighting_settings(), brightness=brightness / 100, **colors)
-            self._controller.set_lighting_settings(settings)
+            self._controller.set_lighting_settings(replace(current, **{name: dialog.color}))
         except (OSError, ValueError) as error:
             self._show_error("Подсветка панели", str(error))
+        self._refresh_lighting()

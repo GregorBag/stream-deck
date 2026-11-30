@@ -15,7 +15,7 @@ def make_led_update():
 
 MESSAGES = (
     Hello(), Ping(0), Ping(65535), Pong(42),
-    PanelState((0, 1023, 512, 1), 0x8001), make_led_update(),
+    PanelState((0, 1023, 512, 1), 0x8001), make_led_update(), LedUpdate(100, ((255, 255, 255),) * 24),
 )
 
 
@@ -39,7 +39,7 @@ def test_wire_format_preserves_button_bits_and_logical_led_order():
     b"PING 65536", b"PING -1", b"PING +1", b"PING 1.0", b"PING  1", b" PING 1",
     b"PONG", b"PONG 1 extra", b"STATE 0 0 0 1024 0000", b"STATE 0 0 0 0000",
     b"STATE 0 0 0 0 FFFFF", b"STATE 0 0 0 0 XXXX", b"LEDS 50 000000",
-    b"LEDS 51 " + b"000000" * 24, b"LEDS 50 " + b"FFFFFF" * 24,
+    b"LEDS 101 " + b"000000" * 24, b"LEDS 50 " + b"FFFFFF" * 24,
     b"LEDS 0 " + b"010000" * 24, b"LEDS 50 " + b"GG0000" * 24,
     b"PING 1\x00", b"PING \xff", b"", b"UNKNOWN", b"x" * (MAX_LINE_BYTES + 1),
 ))

@@ -169,11 +169,22 @@ def test_color_save_updates_transport_and_fourth_preset_button_uses_protocol(qtb
         connect_emulator(qtbot, running, stage_browser)
         dialog = running.settings_dialog
         settings = stage_browser(dialog.widget)
-        settings.change("#perimeter", "#204060", "input")
-        settings.click("#save-lighting")
-        def has_color():
-            return any(isinstance(message, LedUpdate) and message.colors[0] == (16, 32, 48) for data in transports[0].sent for message in StreamDecoder().feed(data).messages)
-        qtbot.waitUntil(has_color)
+        from application.desktop.ui.color_dialog import ColorDialog
+        from panel.host.lighting import RgbColor
+        def choose(picker):
+            picker.color = RgbColor.parse("#204060")
+            return True
+        monkeypatch.setattr(ColorDialog, "run", choose)
+        settings.click("#perimeter")
+        def has_color(brightness, rgb):
+            return any(isinstance(message, LedUpdate) and message.brightness_percent == brightness
+                       and message.colors[0] == rgb for data in transports[0].sent
+                       for message in StreamDecoder().feed(data).messages)
+        qtbot.waitUntil(lambda: has_color(50, (16, 32, 48)))
+        settings.click("#brightness-lock")
+        settings.expect("#brightness", "el.max", "100")
+        settings.change("#brightness", 100)
+        qtbot.waitUntil(lambda: has_color(100, (32, 64, 96)))
         running.main_window.show_page("simulator")
         stage_browser(running.simulator.widget).click(".preset:last-child")
         qtbot.waitUntil(lambda: running.configuration_service.stored_configuration.active_preset_slot == 4)

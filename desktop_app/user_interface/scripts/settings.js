@@ -26,7 +26,7 @@ new QWebChannel(qt.webChannelTransport, ({objects: {panel}}) => {
       button.className = "color";
       button.textContent = caption;
       button.setAttribute("aria-label", group + " — " + caption);
-      button.onclick = () => panel.choose_color(name, button.value);
+      button.onclick = () => panel.choose_color(name);
       colorFields.set(name, button);
       fields.append(button);
     }
@@ -67,13 +67,18 @@ new QWebChannel(qt.webChannelTransport, ({objects: {panel}}) => {
     byId("lighting").hidden = !s.lighting;
     if (s.lighting && revision !== s.revision) {
       revision = s.revision;
+      const unlocked = s.lighting.unlocked;
+      const lock = byId("brightness-lock");
+      lock.setAttribute("aria-pressed", String(unlocked));
+      lock.title = unlocked ? "Ограничить яркость до 50%" : "Разрешить яркость до 100%";
+      byId("brightness").max = unlocked ? 100 : 50;
       level("brightness", s.lighting.brightness);
       for (const [name, button] of colorFields) {
         setColor(button, s.lighting.colors[name]);
       }
     }
   }
-  for (const id of ["port", "input_device", "monitor_device", "microphone_gain", "sound_gain"]) {
+  for (const id of ["port", "input_device", "monitor_device", "microphone_gain", "sound_gain", "brightness"]) {
     byId(id).onchange = () => panel.change(id, byId(id).value);
   }
   for (const id of ["microphone_gain", "sound_gain", "brightness"]) {
@@ -85,12 +90,7 @@ new QWebChannel(qt.webChannelTransport, ({objects: {panel}}) => {
     byId(id).onclick = () => panel.change(id, id === "connect" ? byId("port").value : "");
   }
   byId("autostart").onchange = () => panel.change("autostart", String(byId("autostart").checked));
-  byId("save-lighting").onclick = () => panel.save_lighting(byId("brightness").valueAsNumber,
-    Object.fromEntries(Array.from(colorFields, ([name, button]) => [name, button.value])));
-  panel.color_chosen.connect((name, value) => {
-    setColor(colorFields.get(name), value);
-  });
-  panel.invalid_color.connect(name => byId(name).focus());
+  byId("brightness-lock").onclick = () => panel.change("brightness_lock", "");
   panel.state_changed.connect(render);
   render();
   document.body.dataset.ready = "true";

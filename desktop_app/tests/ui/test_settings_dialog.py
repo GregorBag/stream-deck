@@ -97,7 +97,6 @@ def make_lighting_dialog(qtbot, tmp_path):
 
 @pytest.mark.parametrize("width,height", [(880,565), (1280,845)])
 def test_lighting_save_and_palette(qtbot, stage_browser, tmp_path, monkeypatch, in_next_dialog, width, height):
-    from panel.host.lighting import LightingSettings, RgbColor
     dialog, controller, repository, errors = make_lighting_dialog(qtbot, tmp_path)
     dialog.widget.resize(width, height)
     page = stage_browser(dialog.widget)
@@ -115,9 +114,8 @@ def test_lighting_save_and_palette(qtbot, stage_browser, tmp_path, monkeypatch, 
             && Math.abs(starts[0] - Math.max(...ends) - 12) < 1;
     })()""")
     page.expect("#brightness", "el.max", "50")
-    page.change("#brightness", 30, "input")
-    for name, value in [("mute_active","#123456"), ("mute_muted","#ABCDEF"), ("mute_unassigned","#102030")]:
-        page.change("#" + name, value, "input")
+    page.change("#brightness", 30)
+    qtbot.waitUntil(lambda: repository.load().brightness == .3)
     selector = "#perimeter"
     from application.desktop.ui.color_dialog import ColorDialog
     original_run = ColorDialog.run
@@ -135,14 +133,10 @@ def test_lighting_save_and_palette(qtbot, stage_browser, tmp_path, monkeypatch, 
     page.click(selector)
     page.expect("#perimeter", "el.value", "#123ABC")
     page.click(selector)
-    assert controller.lighting_settings() == repository.load() == LightingSettings()
-    page.click("#save-lighting")
-    qtbot.waitUntil(lambda: repository.load().brightness == .3)
     saved = controller.lighting_settings()
     assert saved == repository.load()
     assert saved.perimeter.to_hex() == "#123ABC"
-    assert (saved.mute_active, saved.mute_muted, saved.mute_unassigned) == (
-        RgbColor(18,52,86), RgbColor(171,205,239), RgbColor(16,32,48))
+    assert saved.brightness == .3
     assert not errors
 
 
@@ -158,7 +152,7 @@ def test_settings_hover_at_bottom_keeps_labels_still(qtbot, stage_browser, tmp_p
     geometry = """[window.scrollY, ...Array.from(document.querySelectorAll('#palette button, #palette b'),
         el => { const r = el.getBoundingClientRect(); return [r.x, r.y, r.width, r.height] })]"""
     before = page.evaluate(geometry)
-    for selector in ("#perimeter", "#save-lighting", "#perimeter"):
+    for selector in ("#perimeter", "#preset_empty", "#perimeter"):
         x, y = page.element(selector, "{ const r = el.getBoundingClientRect(); return [r.x+r.width/2, r.y+r.height/2] }")
         target = dialog.widget.focusProxy()
         position = QPointF(x, y)
@@ -170,25 +164,43 @@ def test_settings_hover_at_bottom_keeps_labels_still(qtbot, stage_browser, tmp_p
         assert page.evaluate(geometry) == before
 
 
-def test_invalid_color_and_write_failure_preserve_draft(qtbot, tmp_path, stage_browser, monkeypatch):
-    from panel.host.lighting import LightingSettings
+def test_failed_color_autosave_preserves_saved_swatch(qtbot, tmp_path, stage_browser, monkeypatch):
+    from application.desktop.ui.color_dialog import ColorDialog
+    from panel.host.lighting import LightingSettings, RgbColor
     dialog, controller, repository, errors = make_lighting_dialog(qtbot, tmp_path)
     page = stage_browser(dialog.widget)
-    page.change("#perimeter", "#GG0000", "input")
-    page.click("#save-lighting")
-    qtbot.waitUntil(lambda: len(errors) == 1)
-    page.expect("#perimeter", "el === document.activeElement", True)
+    def choose(picker):
+        picker.color = RgbColor.parse("#112233")
+        return True
+    monkeypatch.setattr(ColorDialog, "run", choose)
     def fail(settings):
         raise OSError("write failed")
     monkeypatch.setattr(repository, "save", fail)
-    page.change("#perimeter", "#112233", "input")
-    page.click("#save-lighting")
-    qtbot.waitUntil(lambda: len(errors) == 2)
+    page.click("#perimeter")
+    qtbot.waitUntil(lambda: len(errors) == 1)
     assert controller.lighting_settings() == repository.load() == LightingSettings()
-    page.expect("#perimeter", "el.value", "#112233")
+    page.expect("#perimeter", "el.value", LightingSettings().perimeter.to_hex())
 
 
-def test_port_refresh_preserves_pending_color_input_and_missing_selection(qtbot, tmp_path, stage_browser):
+def test_brightness_unlock_save_reopen_and_relock(qtbot, tmp_path, stage_browser):
+    dialog, _, repository, errors = make_lighting_dialog(qtbot, tmp_path)
+    page = stage_browser(dialog.widget)
+    page.expect("#brightness", "el.max", "50")
+    page.click("#brightness-lock")
+    page.expect("#brightness", "el.max", "100")
+    page.change("#brightness", 100)
+    qtbot.waitUntil(lambda: repository.load().brightness == 1)
+
+    reopened, _, _, reopen_errors = make_lighting_dialog(qtbot, tmp_path)
+    page = stage_browser(reopened.widget)
+    page.expect("#brightness", "el.valueAsNumber", 100)
+    page.click("#brightness-lock")
+    page.expect("#brightness", "el.max", "50")
+    assert repository.load().brightness == .5
+    assert not errors and not reopen_errors
+
+
+def test_port_refresh_preserves_missing_selection(qtbot, tmp_path, stage_browser):
     from types import SimpleNamespace
     from PySide6.QtWidgets import QLineEdit, QPushButton
     from application.controllers.settings_controller import SettingsController
@@ -212,11 +224,9 @@ def test_port_refresh_preserves_pending_color_input_and_missing_selection(qtbot,
         return [...document.querySelectorAll('#connection button')].every(el => Math.abs(center(el) - status) <= 1);
     })()""")
     qtbot.waitUntil(lambda: dialog.state["port"] == "COM3")
-    page.change("#perimeter", "#123456", "input")
     panel.ports = ()
     dialog.refresh_panel_ports()
     page.expect("#port", "el.selectedOptions[0].text", "Недоступен — COM3")
-    page.expect("#perimeter", "el.value", "#123456")
     assert selected == []
     page.click("#connect")
     qtbot.waitUntil(lambda: selected == ["COM3"])

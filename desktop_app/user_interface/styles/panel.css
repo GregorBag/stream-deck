@@ -52,7 +52,13 @@ input[type=checkbox], .settings input { accent-color:var(--accent); }
  .settings .colors { grid-template-columns:repeat(auto-fill,minmax(min(100%,175px),1fr)); }
 }
 .settings #microphone-status:empty { display:none; }
-.settings #save-lighting { align-self:flex-start; background:var(--accent); color:#172111; font-weight:650; }
+.settings .brightness-controls { display:flex; align-items:center; gap:8px; }
+.brightness-controls output { min-width:4ch; text-align:right; font-variant-numeric:tabular-nums; }
+.settings #brightness-lock {
+ display:inline-grid; place-items:center; width:32px; height:32px; padding:0; color:var(--accent);
+}
+.settings #brightness-lock[aria-pressed="true"] { border-color:var(--accent); }
+.settings #brightness-lock[aria-pressed="true"] circle { fill:currentColor; }
 @media(max-width:1090px) {
  .sim main { grid-template: minmax(0,1fr) / 170px minmax(0,1fr) 104px; gap:9px; }
  .sim .pad, .sim .preset { padding:8px; font-size:14px; }

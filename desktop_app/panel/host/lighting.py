@@ -44,8 +44,8 @@ def standby_white_level(maximum: int, elapsed_ms: int) -> int:
 
 
 def _validate_brightness(value: float) -> None:
-    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or not 0 <= value <= 0.5:
-        raise ValueError("Яркость должна быть от 0 до 50%")
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or not 0 <= value <= 1:
+        raise ValueError("Яркость должна быть от 0 до 100%")
 
 
 # Имена соответствуют настройкам, подписи используются в окне приложения.

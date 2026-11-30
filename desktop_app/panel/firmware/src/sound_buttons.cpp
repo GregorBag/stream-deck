@@ -184,7 +184,7 @@ void receive_led_frame(const char* field) {
   uint8_t brightness = 0;
   while (*colors >= '0' && *colors <= '9') {
     const uint16_t value = brightness * 10u + (*colors - '0');
-    if (value > 50) {
+    if (value > 100) {
       return;
     }
     brightness = value;
