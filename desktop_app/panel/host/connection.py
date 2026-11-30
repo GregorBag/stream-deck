@@ -43,8 +43,13 @@ class PanelConnection:
             raise OSError("Порт панели закрыт")
         return self._transport.write(data)
 
-    def _close_transport(self) -> None:
-        self._session.close()
+    def _close_transport(self, *, notify_board: bool = False) -> None:
+        if notify_board:
+            error = self._session.disconnect()
+            if error:
+                _LOGGER.warning("Не удалось сообщить панели об отключении: %s", error)
+        else:
+            self._session.close()
         self._session_started = False
         if self._transport is not None:
             try:
@@ -63,7 +68,7 @@ class PanelConnection:
     def select_port(self, port_name: str | None, now_ms: int) -> ConnectionUpdate:
         if port_name is not None and (not isinstance(port_name, str) or not port_name.strip()):
             raise ValueError("Требуется имя порта или None")
-        self._close_transport()
+        self._close_transport(notify_board=True)
         self._port_name = port_name
         self._status = PanelConnectionStatus()
         self._next_attempt_ms = now_ms
@@ -127,5 +132,5 @@ class PanelConnection:
 
     def close(self) -> None:
         self._port_name = None
-        self._close_transport()
+        self._close_transport(notify_board=True)
         self._status = PanelConnectionStatus()

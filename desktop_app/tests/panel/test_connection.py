@@ -55,6 +55,9 @@ def test_connection_handshake_buttons_lighting_and_explicit_disconnect():
     connection.set_lighting(changed, 1500)
     assert transport.board.lighting(1500) == changed
     assert connection.select_port(None, 1500).status.code == "disconnected"
+    assert transport.sent[-1] == b"BYE\n"
+    assert not transport.board.connected
+    assert transport.board.lighting(1500).colors[8:] == ((0, 0, 0),) * 16
     assert transport.close_count == 1
     now[0] = 10_000
     assert connection.poll(10_000).status.code == "disconnected"
@@ -118,3 +121,4 @@ def test_nano_settle_delay_does_not_consume_handshake_timeout():
     now[0] = 2001
     assert connection.poll(2001).status.code == "connected"
     connection.close()
+    assert not transport.board.connected

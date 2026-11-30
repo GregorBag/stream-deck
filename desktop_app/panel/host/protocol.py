@@ -29,6 +29,11 @@ class Hello:
 
 
 @dataclass(frozen=True)
+class Goodbye:
+    pass
+
+
+@dataclass(frozen=True)
 class Ping:
     sequence: int
 
@@ -80,12 +85,14 @@ class LedUpdate:
         object.__setattr__(self, "colors", colors)
 
 
-Message = Hello | Ping | Pong | PanelState | LedUpdate
+Message = Hello | Goodbye | Ping | Pong | PanelState | LedUpdate
 
 
 def encode_message(message: Message) -> bytes:
     if isinstance(message, Hello):
         line = f"HELLO {message.device_name} {message.version}"
+    elif isinstance(message, Goodbye):
+        line = "BYE"
     elif isinstance(message, Ping):
         line = f"PING {message.sequence}"
     elif isinstance(message, Pong):
@@ -119,6 +126,8 @@ def decode_line(line: bytes) -> Message:
     match parts:
         case ["HELLO", name, version]:
             return Hello(name, _decimal(version))
+        case ["BYE"]:
+            return Goodbye()
         case ["PING", sequence]:
             return Ping(_decimal(sequence))
         case ["PONG", sequence]:

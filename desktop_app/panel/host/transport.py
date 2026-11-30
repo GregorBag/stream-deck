@@ -84,7 +84,16 @@ class SerialPanelTransport:
         return written
 
     def close(self) -> None:
-        self._serial.close()
+        try:
+            # При закрытии Qt отменяет ещё не отправленные записи, включая BYE.
+            deadline = monotonic_ms() + 500
+            while (self._serial.error() == QSerialPort.SerialPortError.NoError
+                   and self._serial.bytesToWrite() > 0):
+                remaining = deadline - monotonic_ms()
+                if remaining <= 0 or not self._serial.waitForBytesWritten(remaining):
+                    raise OSError("Не удалось завершить отправку данных панели")
+        finally:
+            self._serial.close()
 
 
 class EmulatedPanelTransport:

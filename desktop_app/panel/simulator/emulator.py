@@ -2,8 +2,10 @@
 
 from dataclasses import dataclass
 
+from panel.host.lighting import standby_white_level
+
 from panel.host.protocol import (
-    CONNECTION_TIMEOUT_MS, Hello, LedUpdate, PanelState, Ping,
+    CONNECTION_TIMEOUT_MS, Goodbye, Hello, LedUpdate, PanelState, Ping,
     Pong, StreamDecoder, encode_message,
 )
 
@@ -61,6 +63,11 @@ class PanelEmulator:
                 self._connected = True
                 self._last_ping_ms = now_ms
                 replies.extend((encode_message(Hello()), encode_message(self._state)))
+            elif isinstance(message, Goodbye):
+                self._connected = False
+                self._disconnected_at_ms = now_ms
+                if self._lighting is not None:
+                    self._lighting = LedUpdate(self._lighting.brightness_percent, ((0, 0, 0),) * 24)
             elif not self._connected:
                 errors.append("Требуется HELLO приложения")
             elif isinstance(message, Ping):
@@ -85,6 +92,6 @@ class PanelEmulator:
         current = self._lighting or LedUpdate(50, ((0, 0, 0),) * 24)
         if self._connected:
             return current
-        white_on = (now_ms - self._disconnected_at_ms) % 1000 < 500
-        value = round(255 * current.brightness_percent / 100) if white_on else 0
+        maximum = round(255 * current.brightness_percent / 100)
+        value = standby_white_level(maximum, now_ms - self._disconnected_at_ms)
         return LedUpdate(current.brightness_percent, ((value, value, value),) * 8 + current.colors[8:])

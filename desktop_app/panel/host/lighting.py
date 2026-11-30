@@ -37,6 +37,12 @@ class RgbColor:
         return tuple(round(value * scale) for value in (self.red, self.green, self.blue))
 
 
+def standby_white_level(maximum: int, elapsed_ms: int) -> int:
+    phase_ms = elapsed_ms % 1000 // 10 * 10
+    angle = math.tau * phase_ms / 1000
+    return int(maximum * (1 + math.cos(angle)) * 0.5 + 0.5)
+
+
 def _validate_brightness(value: float) -> None:
     if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or not 0 <= value <= 0.5:
         raise ValueError("Яркость должна быть от 0 до 50%")

@@ -1,4 +1,5 @@
 #include <Arduino.h>
+#include <math.h>
 #include <Adafruit_NeoPixel.h>
 #include <string.h>
 
@@ -28,6 +29,9 @@ constexpr uint8_t led_count = button_count + perimeter_led_count;
 constexpr uint8_t rgb_components = 3;
 constexpr uint8_t frame_component_count = led_count * rgb_components;
 constexpr unsigned long serial_idle_us = 2000;
+constexpr unsigned long connection_timeout_ms = 2000;
+constexpr unsigned long standby_period_ms = 1000;
+constexpr unsigned long standby_frame_ms = 10;
 
 // SW numbers in physical order from DIN.
 constexpr uint8_t button_led_order[button_count] = {
@@ -51,6 +55,38 @@ uint8_t serial_length = 0;
 bool discard_line = false;
 bool led_update_pending = false;
 unsigned long last_serial_byte_at = 0;
+unsigned long last_ping_at = 0;
+unsigned long standby_started_at = 0;
+uint8_t white_level = 128;  // Default brightness is 50%.
+uint8_t standby_frame = 0;
+uint8_t standby_level = 0;
+
+void set_standby_perimeter(uint8_t level) {
+  standby_level = level;
+  panel_leds.fill(panel_leds.Color(level, level, level), button_count, perimeter_led_count);
+  led_update_pending = true;
+}
+
+void enter_standby(unsigned long now) {
+  session_started = false;
+  standby_started_at = now;
+  standby_frame = 0;
+  set_standby_perimeter(white_level);
+}
+
+void update_standby_perimeter(unsigned long now) {
+  const unsigned long phase_ms = (now - standby_started_at) % standby_period_ms;
+  const uint8_t frame = phase_ms / standby_frame_ms;
+  if (frame == standby_frame) {
+    return;
+  }
+  standby_frame = frame;
+  const float angle = TWO_PI * (frame * standby_frame_ms) / standby_period_ms;
+  const uint8_t level = static_cast<uint8_t>(white_level * (1.0f + cosf(angle)) * 0.5f + 0.5f);
+  if (level != standby_level) {
+    set_standby_perimeter(level);
+  }
+}
 
 uint16_t scan_buttons() {
   uint16_t buttons = 0;
@@ -189,12 +225,14 @@ void receive_led_frame(const char* field) {
     const uint8_t component = pixel * rgb_components;
     panel_leds.setPixelColor(button_count + pixel, rgb[component], rgb[component + 1], rgb[component + 2]);
   }
+  white_level = limit;
   led_update_pending = true;
 }
 
 void handle_line(const char* line) {
   if (strcmp(line, hello) == 0) {
     session_started = true;
+    last_ping_at = millis();
     scan_faders(true);
     last_fader_scan = millis();
     Serial.println(hello);
@@ -203,6 +241,11 @@ void handle_line(const char* line) {
   }
 
   if (!session_started) {
+    return;
+  }
+  if (strcmp(line, "BYE") == 0) {
+    panel_leds.clear();
+    enter_standby(millis());
     return;
   }
   if (strncmp(line, "LEDS ", 5) == 0) {
@@ -223,6 +266,7 @@ void handle_line(const char* line) {
       return;
     }
   }
+  last_ping_at = millis();
   Serial.print(F("PONG "));
   Serial.println(sequence);
 }
@@ -261,7 +305,7 @@ void setup() {
   }
   raw_buttons = stable_buttons = scan_buttons();
   panel_leds.begin();
-  panel_leds.show();
+  enter_standby(millis());
   Serial.begin(115200);
   Serial.println(hello);
 }
@@ -278,6 +322,13 @@ void loop() {
     send_state();
   }
   receive_serial();
+  const unsigned long lighting_time = millis();
+  if (session_started && lighting_time - last_ping_at >= connection_timeout_ms) {
+    enter_standby(lighting_time);
+  }
+  if (!session_started) {
+    update_standby_perimeter(lighting_time);
+  }
   // Pixel updates temporarily disable interrupts, so wait for a gap in serial traffic.
   if (led_update_pending && micros() - last_serial_byte_at >= serial_idle_us) {
     panel_leds.show();

@@ -6,7 +6,7 @@ from typing import Literal
 
 from panel.host.events import MutePressed, PanelEvent, PresetPressed, SoundPressed
 from panel.host.protocol import (
-    CONNECTION_TIMEOUT_MS, HEARTBEAT_INTERVAL_MS, Hello, LedUpdate,
+    CONNECTION_TIMEOUT_MS, HEARTBEAT_INTERVAL_MS, Goodbye, Hello, LedUpdate,
     LightingUpdateTracker, PanelState, Ping, Pong, StreamDecoder, encode_message,
 )
 
@@ -64,6 +64,11 @@ class PanelSession:
         self._previous_state = None
         self._pending_pings.clear()
         self._lighting_tracker.reset()
+
+    def disconnect(self) -> str | None:
+        error = self._send(encode_message(Goodbye())) if self._status != "closed" else None
+        self.close()
+        return error
 
     def _send(self, data: bytes) -> str | None:
         try:

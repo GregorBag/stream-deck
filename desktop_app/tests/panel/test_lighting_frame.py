@@ -10,9 +10,10 @@ def test_disconnection_blinks_only_perimeter_at_one_hertz():
     stored = create_default_stored_configuration()
     settings = LightingSettings()
     connected = build_lighting_frame(stored, settings, connected=True)
-    for elapsed, white in ((0, True), (499, True), (500, False), (999, False), (1000, True)):
+    for elapsed, level in ((0, 128), (100, 116), (250, 64), (400, 12), (500, 0),
+                           (600, 12), (750, 64), (900, 116), (1000, 128)):
         frame = build_lighting_frame(stored, settings, connected=False, elapsed_ms=elapsed)
-        assert frame.perimeter == (((128, 128, 128) if white else (0, 0, 0)),) * 8
+        assert frame.perimeter == ((level, level, level),) * 8
         assert frame.buttons == connected.buttons
     assert len(connected.buttons) == 16
 

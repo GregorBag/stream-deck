@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 
 from application.configuration.models import StoredConfiguration
-from panel.host.lighting import LightingSettings, RgbColor
+from panel.host.lighting import LightingSettings, standby_white_level
 
 
 @dataclass(frozen=True)
@@ -24,9 +24,11 @@ def build_lighting_frame(
 ) -> LightingFrame:
     if isinstance(elapsed_ms, bool) or not isinstance(elapsed_ms, int) or elapsed_ms < 0:
         raise ValueError("Время должно быть целым неотрицательным числом миллисекунд")
-    perimeter = settings.perimeter
-    if not connected:
-        perimeter = RgbColor(255, 255, 255) if elapsed_ms % 1000 < 500 else RgbColor(0, 0, 0)
+    if connected:
+        perimeter = settings.perimeter.to_rgb(settings.brightness)
+    else:
+        level = standby_white_level(round(255 * settings.brightness), elapsed_ms)
+        perimeter = (level, level, level)
     colors = []
     for index, sound in enumerate(stored.active.sound_buttons):
         if sound.sound_id is None:
@@ -44,6 +46,6 @@ def build_lighting_frame(
         else:
             colors.append(settings.preset_active if stored.active_preset_slot == slot else settings.preset_saved)
     return LightingFrame(
-        perimeter=(perimeter.to_rgb(settings.brightness),) * 8,
+        perimeter=(perimeter,) * 8,
         buttons=tuple(color.to_rgb(settings.brightness) for color in colors),
     )

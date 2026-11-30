@@ -60,6 +60,22 @@ def test_failed_serial_open_or_clear_releases_port(phase):
     assert serial.closed == 1
 
 
+def test_close_drains_pending_bytes_before_releasing_serial_port():
+    serial = FakeSerial()
+    transport = SerialPanelTransport("COM3", serial_factory=lambda: serial)
+    serial.queued = 2
+
+    def complete_write(timeout):
+        assert 0 < timeout <= 500
+        assert not serial.closed
+        serial.queued -= 1
+        return True
+
+    serial.waitForBytesWritten = complete_write
+    transport.close()
+    assert serial.queued == 0 and serial.closed == 1
+
+
 def test_serial_read_write_errors_and_queue_overflow_are_reported():
     serial = FakeSerial()
     transport = SerialPanelTransport("COM3", serial_factory=lambda: serial)
