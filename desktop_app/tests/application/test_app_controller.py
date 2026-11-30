@@ -298,6 +298,19 @@ def test_import_and_clear_sound_update_service_and_both_views(tmp_path: Path) ->
     assert_views_show_service_state(context)
 
 
+@pytest.mark.parametrize("event", [PresetPressed(2), MutePressed(1)])
+def test_unassigned_panel_buttons_ignore_press(tmp_path: Path, event) -> None:
+    context = ControllerContext(tmp_path)
+    original = context.service.stored_configuration
+    context.repository.fail_save = True
+
+    context.controller.handle_panel_event(event)
+
+    assert context.service.stored_configuration is original
+    assert context.dialogs.errors == []
+    assert context.audio.applied == []
+
+
 def test_load_preset_uses_zero_based_index_and_refreshes_views(tmp_path: Path) -> None:
     initial = create_default_stored_configuration()
     preset_panel = PanelConfigurationEditor.set_volume(initial.active, 0, 0.2)

@@ -40,6 +40,8 @@ class PanelConfigurationEditor:
     ) -> PanelConfiguration:
         PanelConfigurationEditor._require_index(channel_index, len(panel.channels))
         current = panel.channels[channel_index]
+        if current.channel_kind == "unassigned":
+            return panel
         channel = replace(current, muted=not current.muted)
         return PanelConfigurationEditor.set_channel(panel, channel_index, channel)
 

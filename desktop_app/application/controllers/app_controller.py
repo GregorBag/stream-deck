@@ -108,11 +108,10 @@ class AppController:
             self._refresh()
 
     def toggle_mute(self, channel_index: int) -> None:
-        panel = self._editor.toggle_mute(
-            self._active_configuration,
-            channel_index,
-        )
-        self._replace_active(panel, "Конфигурация")
+        current = self._active_configuration
+        panel = self._editor.toggle_mute(current, channel_index)
+        if panel is not current:
+            self._replace_active(panel, "Конфигурация")
 
     def set_channel(self, channel_index: int, channel_kind: ChannelKind) -> None:
         current = self._active_configuration.channels[channel_index]
@@ -185,6 +184,9 @@ class AppController:
         self._replace_active(panel, "Конфигурация")
 
     def load_preset(self, preset_index: int) -> None:
+        presets = self._configuration_service.stored_configuration.presets
+        if 0 <= preset_index < len(presets) and presets[preset_index] is None:
+            return
         try:
             panel = self._configuration_service.load_preset(preset_index + 1)
         except (OSError, ValueError, LookupError) as error:

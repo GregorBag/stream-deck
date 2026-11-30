@@ -25,8 +25,10 @@ def test_mute_has_three_configurable_states_and_active_preset_is_highlighted():
     channels[2] = replace(channels[2], channel_kind="unassigned", muted=False)
     panel = replace(stored.active, channels=tuple(channels))
     stored = replace(stored, active=panel, presets=(PresetConfig("Первый", panel), None, None, PresetConfig("Четвёртый", panel)), active_preset_slot=4)
-    settings = LightingSettings(mute_active=RgbColor(10, 0, 0), mute_muted=RgbColor(0, 20, 0), mute_unassigned=RgbColor(0, 0, 30))
+    settings = LightingSettings(mute_active=RgbColor(10, 0, 0), mute_muted=RgbColor(0, 20, 0),
+                                mute_unassigned=RgbColor(0, 0, 30), preset_empty=RgbColor(20, 40, 60))
     frame = build_lighting_frame(stored, settings, connected=True)
     assert frame.buttons[8:11] == ((5, 0, 0), (0, 10, 0), (0, 0, 15))
     assert frame.buttons[12] == settings.preset_saved.to_rgb(0.5)
+    assert frame.buttons[13:15] == ((10, 20, 30),) * 2
     assert frame.buttons[15] == settings.preset_active.to_rgb(0.5)
