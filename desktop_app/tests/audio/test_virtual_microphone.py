@@ -1,3 +1,5 @@
+from array import array
+
 from PySide6.QtCore import QThread
 from PySide6.QtMultimedia import QAudioFormat, QtAudio
 from pytestqt.qtbot import QtBot
@@ -6,6 +8,7 @@ from application.audio.routing_models import AudioRoutingStatus
 from application.audio.virtual_microphone import (
     QtRelayRuntime,
     VirtualMicrophoneCoordinator,
+    _RelayWorker,
     select_relay_format,
 )
 
@@ -79,13 +82,15 @@ class FakeWritable:
     def __init__(self, free: int) -> None:
         self.free = free
         self.writes: list[bytes] = []
+        self.write_limit: int | None = None
 
     def bytesFree(self) -> int:
         return self.free
 
     def write(self, data: bytes) -> int:
-        self.writes.append(bytes(data))
-        return len(data)
+        written = bytes(data[:self.write_limit])
+        self.writes.append(written)
+        return len(written)
 
 
 class FakeRuntime:
@@ -201,15 +206,37 @@ class FakeSignal:
     def connect(self, callback: object) -> None:
         self.callbacks.append(callback)
 
+    def emit(self) -> None:
+        for callback in self.callbacks:
+            callback()
+
+
+class FakeReadable:
+    def __init__(self) -> None:
+        self.readyRead = FakeSignal()
+        self.pcm = b""
+
+    def feed(self, pcm: bytes) -> None:
+        self.pcm += pcm
+        self.readyRead.emit()
+
+    def bytesAvailable(self) -> int:
+        return len(self.pcm)
+
+    def read(self, size: int) -> bytes:
+        data, self.pcm = self.pcm[:size], self.pcm[size:]
+        return data
+
 
 class FakeSource:
     def __init__(self, device: object, audio_format: QAudioFormat) -> None:
         self.created_thread = QThread.currentThread()
-        self.output_io: object | None = None
+        self.io = FakeReadable()
         self.stopped = False
 
-    def start(self, output_io: object) -> None:
-        self.output_io = output_io
+    def start(self) -> FakeReadable:
+        self.stopped = False
+        return self.io
 
     def stop(self) -> None:
         self.stopped = True
@@ -253,10 +280,10 @@ class FakeOpenErrorSource(FakeSource):
         self.stateChanged = FakeSignal()
         self.callbacks_at_start = 0
 
-    def start(self, output_io: object) -> None:
+    def start(self) -> FakeReadable:
         self.callbacks_at_start = len(self.stateChanged.callbacks)
-        super().start(output_io)
         self.stateChanged.emit()
+        return super().start()
 
     def error(self) -> QtAudio.Error:
         return QtAudio.Error.OpenError
@@ -330,10 +357,58 @@ def test_active_qt_runtime_closes_worker_thread(qtbot: QtBot) -> None:
     assert sinks[0].io.writes[0] == bytes(
         make_format(48000).bytesForDuration(100_000)
     )
-    assert sources[0].output_io is sinks[0].io
+    assert sources[0].io.readyRead.callbacks
     assert sources[0].stopped
     assert sinks[0].stopped
     assert not runtime.is_running
+
+
+def test_relay_switches_effect_without_reopening_stream_and_retries_if_output_is_full(qtbot):
+    audio_format = make_format(48000, 2)
+    source = FakeSource(None, audio_format)
+    sink = FakeSink(None, audio_format)
+    worker = _RelayWorker(lambda *_: source, lambda *_: sink)
+    worker.configure(object(), object(), audio_format, 1, 1)
+    sink.io.writes.clear()
+    pcm = array("h", [10000, 0] * 480).tobytes()
+    try:
+        free_at_target = sink.buffer_size // 2
+        sink.io.free = free_at_target
+        source.io.feed(pcm)
+        assert b"".join(sink.io.writes) == pcm[:-audio_format.bytesPerFrame()]
+        sink.io.writes.clear()
+
+        worker.set_voice_effect("telephone")
+        sink.io.free = 0
+        source.io.feed(pcm)
+        assert sink.io.writes == []
+        sink.io.write_limit = 512
+        sink.io.free = free_at_target
+        qtbot.waitUntil(lambda: sum(map(len, sink.io.writes)) == len(pcm))
+        processed = array("h")
+        processed.frombytes(b"".join(sink.io.writes))
+        assert len(processed) == 960
+        assert abs(processed[-2]) < 100
+        assert not any(processed[1::2])
+
+        sink.io.write_limit = None
+        worker.set_voice_effect("robot")
+        sink.io.writes.clear()
+        source.io.feed(pcm * 10)
+        robot = array("h")
+        robot.frombytes(b"".join(sink.io.writes))
+        assert min(robot[::2]) < -4000
+        assert max(robot[::2]) > 8000
+        assert not any(robot[1::2])
+
+        worker.set_voice_effect(None)
+        source.io.feed(pcm)
+        sink.io.writes.clear()
+        source.io.feed(pcm)
+        assert b"".join(sink.io.writes) == pcm
+        assert not source.stopped and not sink.stopped
+    finally:
+        worker.stop()
 
 
 def test_qt_runtime_delivers_errors_on_owner_thread(qtbot: QtBot) -> None:

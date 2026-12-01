@@ -1,4 +1,5 @@
 import copy
+from dataclasses import replace
 
 import pytest
 
@@ -65,6 +66,18 @@ def test_panel_configuration_round_trip_preserves_all_fields() -> None:
     decoded = decode_panel_configuration(encoded)
 
     assert decoded == panel
+
+
+def test_voice_effect_assignment_round_trips_with_existing_sound_buttons() -> None:
+    stored = make_stored_configuration()
+    buttons = list(stored.active.sound_buttons)
+    buttons[1] = SoundButtonConfig(display_name="Телефон", voice_effect="telephone")
+    panel = replace(stored.active, sound_buttons=tuple(buttons))
+    changed = replace(stored, active=panel)
+
+    encoded = encode_stored_configuration(changed)
+    assert "voice_effect" not in encoded["active"]["sound_buttons"][0]
+    assert decode_stored_configuration(encoded) == changed
 
 
 def test_unassigned_channel_round_trip_keeps_schema_version_three() -> None:
@@ -175,7 +188,6 @@ def test_decoder_rejects_wrong_slot_count_for_schema_version(version, count):
 
 @pytest.mark.parametrize("slot", (1, 3, 4))
 def test_active_preset_slot_survives_round_trip(slot):
-    from dataclasses import replace
     stored = replace(make_stored_configuration(), active_preset_slot=slot)
     assert decode_stored_configuration(encode_stored_configuration(stored)) == stored
 

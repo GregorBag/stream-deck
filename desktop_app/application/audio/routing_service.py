@@ -7,6 +7,7 @@ from application.audio.headroom import calculate_bus_levels
 from application.audio.routing_models import AudioRoutingStatus
 from application.audio.routing_settings import AudioRoutingSettings
 from application.audio.virtual_microphone import VirtualMicrophoneCoordinator
+from application.configuration.models import VoiceEffect
 
 
 @dataclass(frozen=True)
@@ -129,6 +130,10 @@ class AudioRoutingService:
 
     def cable_device(self) -> object | None:
         return self._snapshot.cable_device
+
+    def set_voice_effect(self, effect: VoiceEffect | None) -> None:
+        if not self._closed:
+            self._relay.set_voice_effect(effect)
 
     def report_pipeline_error(self, message: str) -> None:
         normalized = message.strip() if isinstance(message, str) else ""

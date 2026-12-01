@@ -32,6 +32,7 @@ def encode_panel_configuration(panel: PanelConfiguration) -> dict[str, object]:
             {
                 "sound_id": button.sound_id,
                 "display_name": button.display_name,
+                **({"voice_effect": button.voice_effect} if button.voice_effect is not None else {}),
             }
             for button in panel.sound_buttons
         ],
@@ -152,6 +153,7 @@ def _decode_sound_button(data: object, path: str) -> SoundButtonConfig:
         return SoundButtonConfig(
             sound_id=_required(button, "sound_id", path),
             display_name=_required(button, "display_name", path),
+            voice_effect=button.get("voice_effect"),
         )
     except ValueError as error:
         raise ValueError(f"{path}: {error}") from error

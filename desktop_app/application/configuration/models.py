@@ -4,12 +4,14 @@ from dataclasses import dataclass
 import math
 import ntpath
 from pathlib import PureWindowsPath
-from typing import Literal
+from typing import Literal, get_args
 
 
 ChannelKind = Literal["unassigned", "master", "application", "microphone"]
+VoiceEffect = Literal["telephone", "robot"]
 
 _CHANNEL_KINDS = ("unassigned", "master", "application", "microphone")
+_VOICE_EFFECTS = get_args(VoiceEffect)
 _CHANNEL_COUNT = 4
 _SOUND_BUTTON_COUNT = 8
 PRESET_COUNT = 4
@@ -85,22 +87,32 @@ class MixerChannelConfig:
 
 @dataclass(frozen=True)
 class SoundButtonConfig:
-    """Назначение одной звуковой кнопки."""
+    """Назначение одной программируемой кнопки."""
 
     sound_id: str | None = None
     display_name: str | None = None
+    voice_effect: VoiceEffect | None = None
 
     def __post_init__(self) -> None:
-        if (self.sound_id is None) != (self.display_name is None):
-            raise ValueError("Идентификатор и имя звука должны задаваться вместе")
-        if self.sound_id is None:
+        if self.voice_effect is not None and self.voice_effect not in _VOICE_EFFECTS:
+            raise ValueError("Неизвестный эффект голоса")
+        if self.sound_id is not None and self.voice_effect is not None:
+            raise ValueError("Кнопке можно назначить только один звук или эффект")
+        if self.assigned != (self.display_name is not None):
+            raise ValueError("Назначение и имя кнопки должны задаваться вместе")
+        if not self.assigned:
             return
-        if not isinstance(self.sound_id, str) or not self.sound_id.strip():
-            raise ValueError("Идентификатор звука не должен быть пустым")
+        if self.sound_id is not None:
+            if not isinstance(self.sound_id, str) or not self.sound_id.strip():
+                raise ValueError("Идентификатор звука не должен быть пустым")
+            object.__setattr__(self, "sound_id", self.sound_id.strip())
         if not isinstance(self.display_name, str) or not self.display_name.strip():
-            raise ValueError("Имя звука не должно быть пустым")
-        object.__setattr__(self, "sound_id", self.sound_id.strip())
+            raise ValueError("Имя кнопки не должно быть пустым")
         object.__setattr__(self, "display_name", self.display_name.strip())
+
+    @property
+    def assigned(self) -> bool:
+        return self.sound_id is not None or self.voice_effect is not None
 
 
 @dataclass(frozen=True)
