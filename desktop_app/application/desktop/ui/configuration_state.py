@@ -33,7 +33,8 @@ def configuration_state(stored: StoredConfiguration, audio_states: tuple[Channel
             "icon_name": f"{base_icon}_muted" if channel.muted else base_icon,
         })
     sounds = [
-        {"index": index, "number": SOUND_BUTTON_NUMBERS[index], "name": sound.display_name or "Пусто", "assigned": sound.sound_id is not None, "accent": "#39d9f4"}
+        {"index": index, "number": SOUND_BUTTON_NUMBERS[index], "name": sound.display_name or "Пусто",
+         "assigned": sound.assigned, "voice_effect": sound.voice_effect is not None, "accent": "#39d9f4"}
         for index, sound in enumerate(stored.active.sound_buttons)
     ]
     presets = []
@@ -43,6 +44,9 @@ def configuration_state(stored: StoredConfiguration, audio_states: tuple[Channel
             channel_count = sum(channel.channel_kind != "unassigned" for channel in preset.panel.channels)
             sound_count = sum(sound.sound_id is not None for sound in preset.panel.sound_buttons)
             summary = f"Каналов: {channel_count}\nЗвуков: {sound_count}"
+            effect_count = sum(sound.voice_effect is not None for sound in preset.panel.sound_buttons)
+            if effect_count:
+                summary += f"\nЭффектов голоса: {effect_count}"
         presets.append({"index": index, "name": preset.name if preset else "Пусто", "summary": summary, "assigned": preset is not None, "active": stored.active_preset_slot == index + 1, "accent": "#a16aff"})
     return {"channels": channels, "sounds": sounds, "presets": presets, "active_slot": stored.active_preset_slot}
 

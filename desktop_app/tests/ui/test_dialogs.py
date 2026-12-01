@@ -1,11 +1,12 @@
 import pytest
 from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QFileDialog
 from pytestqt.qtbot import QtBot
 
 from application.configuration.defaults import (
     create_default_stored_configuration,
 )
-from application.configuration.models import PresetConfig, StoredConfiguration
+from application.configuration.models import PresetConfig, SoundButtonConfig, StoredConfiguration
 from application.desktop.ui.dialog_service import DialogService
 from application.desktop.ui.settings_dialog import SettingsDialog
 
@@ -19,28 +20,47 @@ def stored_with_first_preset() -> StoredConfiguration:
     )
 
 
-def test_sound_file_browser_filters_and_opens(qtbot, tmp_path, in_next_dialog):
-    folder = tmp_path / "audio"
-    folder.mkdir()
-    sound = folder / "track.WAV"
-    sound.touch()
-    (folder / "other.txt").touch()
+def test_sound_assignment_opens_native_audio_picker(monkeypatch, tmp_path, in_next_dialog):
+    sound = tmp_path / "track.WAV"
+    calls = []
 
-    def choose(page):
-        page.change("#path", str(folder))
-        page.click("#open")
-        page.expect("#entries", "el.options.length", 1)
-        page.expect("#entries", "el.options[0].value", sound.name)
-        page.change("#entries", sound.name)
-        page.click("#open")
+    def pick(*args):
+        calls.append(args)
+        return str(sound), ""
 
-    in_next_dialog(choose)
-    assert DialogService().choose_sound_file() == sound
+    monkeypatch.setattr(QFileDialog, "getOpenFileName", pick)
+    in_next_dialog(lambda page: page.click("#sound"))
+    assert DialogService().choose_button_assignment() == sound
+    assert calls == [(None, "Выберите звук", "", "Звуковые файлы (*.mp3 *.wav)")]
 
 
-def test_cancelled_file_dialog_returns_none(in_next_dialog):
-    in_next_dialog(lambda page: page.click("#cancel"))
-    assert DialogService().choose_sound_file() is None
+@pytest.mark.parametrize(("name", "effect"), [("Телефон", "telephone"), ("Робот", "robot")])
+def test_effect_assignment_opens_native_picker_with_bundled_effect(monkeypatch, in_next_dialog, name, effect):
+    from pathlib import Path
+
+    def pick(parent, caption, directory, file_filter):
+        assert "*.json" in file_filter
+        return str(Path(directory) / f"{name}.json"), ""
+
+    monkeypatch.setattr(QFileDialog, "getOpenFileName", pick)
+    in_next_dialog(lambda page: page.click("#effect"))
+    assert DialogService().choose_button_assignment() == SoundButtonConfig(
+        display_name=name, voice_effect=effect
+    )
+
+
+@pytest.mark.parametrize("choice", ["cancel", "sound", "effect"])
+def test_cancelled_assignment_returns_none(monkeypatch, in_next_dialog, choice):
+    calls = []
+
+    def cancel(*args):
+        calls.append(args)
+        return "", ""
+
+    monkeypatch.setattr(QFileDialog, "getOpenFileName", cancel)
+    in_next_dialog(lambda page: page.click(f"#{choice}"))
+    assert DialogService().choose_button_assignment() is None
+    assert len(calls) == (0 if choice == "cancel" else 1)
 
 
 def test_preset_dialog_returns_zero_based_slot_and_trimmed_name(in_next_dialog):

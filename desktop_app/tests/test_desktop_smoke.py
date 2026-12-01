@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 from PySide6.QtCore import QTimer, Qt
-from PySide6.QtWidgets import QComboBox, QDialog, QFrame, QSlider, QStackedWidget, QSystemTrayIcon, QTabBar
+from PySide6.QtWidgets import QFileDialog, QComboBox, QDialog, QFrame, QSlider, QStackedWidget, QSystemTrayIcon, QTabBar
 from pytestqt.qtbot import QtBot
 
 import application.bootstrap as bootstrap
@@ -47,6 +47,7 @@ class FakeRoutingService:
     def __init__(self, registry, settings, on_status) -> None:
         self.start_count = 0
         self.close_count = 0
+        self.effect_changes = []
         self.instances.append(self)
 
     def start(self) -> None:
@@ -60,6 +61,9 @@ class FakeRoutingService:
 
     def cable_device(self):
         return None
+
+    def set_voice_effect(self, effect):
+        self.effect_changes.append(effect)
 
     def report_pipeline_error(self, message: str) -> None:
         pass
@@ -233,7 +237,7 @@ def test_stage_actions_work_again_after_modal_cancellation(qtbot, tmp_path, monk
         monkeypatch.setattr(running.dialogs, "choose_preset", lambda stored: (0, "Тест"))
         assert running.controller.save_active_to_preset()
         monkeypatch.setattr(running.dialogs, "choose_application_file", cancel_modal)
-        monkeypatch.setattr(running.dialogs, "choose_sound_file", cancel_modal)
+        monkeypatch.setattr(running.dialogs, "choose_button_assignment", cancel_modal)
         monkeypatch.setattr(running.dialogs, "edit_preset", cancel_modal)
         original = running.configuration_service.stored_configuration
         browser = stage_browser(running.main_window.configuration_view_.widget)
@@ -244,5 +248,43 @@ def test_stage_actions_work_again_after_modal_cancellation(qtbot, tmp_path, monk
                 qtbot.waitUntil(lambda: len(calls) == count + 1)
             assert running.configuration_service.stored_configuration == original
         assert calls == ["cancel"] * 6
+    finally:
+        running.close()
+
+
+def test_programmable_button_imports_effect_and_toggles_it(
+    qtbot, tmp_path, monkeypatch, stage_browser, in_next_dialog
+):
+    monkeypatch.setattr(bootstrap, "WindowsAudioBackend", FakeAudioBackend)
+    monkeypatch.setattr(bootstrap, "QtSoundPlayerFactory", FakeSoundPlayerFactory)
+    monkeypatch.setattr(bootstrap, "QtAudioDeviceRegistry", FakeDeviceRegistry)
+    monkeypatch.setattr(bootstrap, "AudioRoutingService", FakeRoutingService)
+
+    def pick(parent, caption, directory, file_filter):
+        assert "*.json" in file_filter
+        return str(Path(directory) / "Робот.json"), ""
+
+    monkeypatch.setattr(QFileDialog, "getOpenFileName", pick)
+    running = bootstrap.build_application(tmp_path)
+    qtbot.addWidget(running.main_window.widget)
+    choose_assignment = running.dialogs.choose_button_assignment
+
+    def choose_effect():
+        in_next_dialog(lambda page: page.click("#effect"))
+        return choose_assignment()
+
+    monkeypatch.setattr(running.dialogs, "choose_button_assignment", choose_effect)
+    try:
+        running.controller.start(background=False, draft_available=False)
+        browser = stage_browser(running.main_window.configuration_view_.widget)
+        pad = '.pad[data-index="0"]'
+        browser.click(f'{pad} [data-action="import"]')
+        play = f'{pad} [data-action="play"]'
+        browser.expect(play, "el.textContent", "Робот")
+        browser.click(play)
+        browser.expect(play, "el.getAttribute('aria-pressed')", "true")
+        browser.click(play)
+        browser.expect(play, "el.getAttribute('aria-pressed')", "false")
+        assert running.audio_routing_service.effect_changes == ["robot", None]
     finally:
         running.close()

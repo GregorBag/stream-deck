@@ -38,6 +38,7 @@ class AppController:
         audio_coordinator,
         sound_playback,
         quit_application,
+        set_voice_effect,
         on_configuration_change=None,
         restore_panel_connection=None,
     ):
@@ -52,6 +53,8 @@ class AppController:
         self._audio_coordinator = audio_coordinator
         self._sound_playback = sound_playback
         self._quit_application = quit_application
+        self._set_voice_effect = set_voice_effect
+        self._active_effect: tuple[int, SoundButtonConfig] | None = None
         self._restore_panel_connection = restore_panel_connection
         self._on_configuration_change = on_configuration_change or (lambda stored: None)
         self._audio_states: dict[int, ChannelAudioUpdate] = {}
@@ -159,13 +162,17 @@ class AppController:
             )
 
     def import_sound(self, button_index: int) -> None:
-        source = self._dialogs.choose_sound_file()
-        if source is None:
+        selection = self._dialogs.choose_button_assignment()
+        if selection is None:
             return
 
+        imported = None
         try:
-            imported = self._sound_library.import_file(source)
-            sound = SoundButtonConfig(imported.sound_id, imported.display_name)
+            if isinstance(selection, SoundButtonConfig):
+                sound = selection
+            else:
+                imported = self._sound_library.import_file(selection)
+                sound = SoundButtonConfig(imported.sound_id, imported.display_name)
             panel = self._editor.set_sound(
                 self._active_configuration,
                 button_index,
@@ -173,7 +180,13 @@ class AppController:
             )
             self._configuration_service.replace_active(panel)
         except (OSError, ValueError) as error:
-            self._dialogs.show_error("Импорт звука", str(error))
+            if imported is not None:
+                try:
+                    imported.path.unlink(missing_ok=True)
+                except OSError:
+                    _LOGGER.exception("Не удалось удалить звук после ошибки назначения: %s", imported.path)
+            title = "Эффект голоса" if isinstance(selection, SoundButtonConfig) else "Импорт звука"
+            self._dialogs.show_error(title, str(error))
         self._refresh()
 
     def clear_sound(self, button_index: int) -> None:
@@ -192,6 +205,8 @@ class AppController:
         except (OSError, ValueError, LookupError) as error:
             self._dialogs.show_error("Пресет", str(error))
         else:
+            if self._active_effect is not None:
+                self._select_voice_effect(None)
             self._audio_states.clear()
             self._arm_faders()
             self._audio_revision = self._audio_coordinator.apply_configuration(
@@ -289,6 +304,10 @@ class AppController:
             return
 
         sound = buttons[button_index]
+        if sound.voice_effect is not None:
+            selection = (button_index, sound)
+            self._select_voice_effect(None if self._active_effect == selection else selection)
+            return
         if sound.sound_id is None:
             self._simulator.set_status(
                 f"Кнопка {SOUND_BUTTON_NUMBERS[button_index]} не настроена"
@@ -313,6 +332,15 @@ class AppController:
             return
         if started:
             self._simulator.set_status(f"Воспроизводится: {sound.display_name}")
+
+    def _select_voice_effect(self, selection: tuple[int, SoundButtonConfig] | None) -> None:
+        self._active_effect = selection
+        self._set_voice_effect(selection[1].voice_effect if selection is not None else None)
+        self._main_window.set_active_voice_effect(selection[0] if selection is not None else None)
+        self._simulator.set_status(
+            f"Включён эффект: {selection[1].display_name}" if selection is not None
+            else "Эффект голоса выключен"
+        )
 
     def handle_audio_updates(
         self,
@@ -470,6 +498,10 @@ class AppController:
 
     def _refresh(self) -> None:
         stored = self._configuration_service.stored_configuration
+        if self._active_effect is not None:
+            index, assignment = self._active_effect
+            if stored.active.sound_buttons[index] != assignment:
+                self._select_voice_effect(None)
         audio_states = tuple(
             self._audio_states[index]
             for index in sorted(self._audio_states)

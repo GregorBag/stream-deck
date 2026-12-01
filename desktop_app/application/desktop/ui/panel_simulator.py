@@ -20,7 +20,7 @@ class PanelSimulator(WebPanel):
     def render(self, panel):
         channels = [dict(name=channel_name(c), volume=round(c.volume * 100),
                          kind=c.channel_kind, muted=c.muted) for c in panel.channels]
-        sounds = [dict(name=s.display_name or "", number=SOUND_BUTTON_NUMBERS[i], assigned=s.sound_id is not None)
+        sounds = [dict(name=s.display_name or "", number=SOUND_BUTTON_NUMBERS[i], assigned=s.assigned)
                   for i, s in enumerate(panel.sound_buttons)]
         self.update(channels=channels, sounds=sounds)
 

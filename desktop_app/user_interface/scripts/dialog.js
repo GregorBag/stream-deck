@@ -71,29 +71,6 @@ new QWebChannel(qt.webChannelTransport, ({objects: {panel}}) => {
       search.oninput();
       if (installed) search.focus();
     };
-  } else if (mode === "file") {
-    const path = byId("path"), entries = byId("entries"), drives = byId("drives");
-    const open = value => send("open", {path:value});
-    byId("up").onclick = () => open("..");
-    drives.onchange = () => open(drives.value);
-    entries.onchange = () => { path.value = entries.value; };
-    entries.ondblclick = () => open(entries.value);
-    entries.onkeydown = event => { if (event.key === "Enter" && entries.selectedIndex >= 0) open(entries.value); };
-    cancel();
-    action("open", "Открыть", () => open(path.value), true);
-    let directory;
-    refresh = () => {
-      const s = state();
-      if (directory !== s.directory) {
-        directory = s.directory;
-        path.value = directory || "";
-        entries.replaceChildren(...(s.entries || []).map(e => new Option(e.name + (e.directory ? "/" : ""), e.name)));
-        drives.replaceChildren(...(s.drives || []).map(d => new Option(d, d)));
-        drives.hidden = !drives.length;
-        drives.value = (s.drives || []).find(d => directory?.toLowerCase().startsWith(d.toLowerCase())) || "";
-      }
-      byId("file-error").textContent = s.error || "";
-    };
   } else if (mode === "editor") {
     const name = byId("edit-name");
     const kinds = [["unassigned","Не назначен"], ["master","Общая громкость"], ["application","Программа"], ["microphone","Микрофон"]];
@@ -136,11 +113,11 @@ new QWebChannel(qt.webChannelTransport, ({objects: {panel}}) => {
     const sounds = Array.from({length:8}, (_, index) => {
       const el = card("edit-sounds"), title = document.createElement("b");
       const clear = button("Очистить", () => send("clear",{index}), "clear-" + index);
-      const choose = button("Импортировать", () => send("import",{index}), "import-" + index);
+      const choose = button("Добавить", () => send("import",{index}), "import-" + index);
       el.append(title, choose, clear);
       return sound => {
         title.textContent = (index + 1) + " · " + (sound || "Пусто");
-        choose.textContent = sound ? "Заменить" : "Импортировать";
+        choose.textContent = sound ? "Заменить" : "Добавить";
         clear.disabled = !sound;
       };
     });

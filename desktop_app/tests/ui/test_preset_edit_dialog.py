@@ -80,6 +80,22 @@ def test_replacing_sound_twice_keeps_last_source(in_next_dialog):
     assert results[0].sound_sources[0] == Path("C:/Sounds/two.mp3")
 
 
+def test_effect_replaces_pending_audio_import(in_next_dialog):
+    effect = SoundButtonConfig(display_name="Телефон", voice_effect="telephone")
+    choices = iter((Path("C:/Sounds/intro.wav"), effect))
+    results = []
+
+    def change(page):
+        page.click("#import-0")
+        page.click("#import-0")
+        page.click("#save")
+
+    in_next_dialog(change)
+    make_dialog(choose_sound=lambda: next(choices)).edit(make_preset(), lambda r: results.append(r) or True)
+    assert results[0].panel.sound_buttons[0] == effect
+    assert results[0].sound_sources[0] is None
+
+
 def test_failed_save_callback_keeps_dialog_open(qtbot, dialog_browser):
     dialog = make_dialog()
     results = []

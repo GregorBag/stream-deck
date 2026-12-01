@@ -13,6 +13,7 @@ from application.configuration.models import (
     PresetConfig,
     SoundButtonConfig,
     StoredConfiguration,
+    VoiceEffect,
 )
 from application.configuration.service import ConfigurationService
 from application.configuration.workspace import ConfigurationWorkspace
@@ -65,6 +66,10 @@ class RecordingMainWindow:
         self.hide_count = 0
         self.activate_count = 0
         self.selected_pages: list[str] = []
+        self.active_voice_effect: int | None = None
+
+    def set_active_voice_effect(self, index: int | None) -> None:
+        self.active_voice_effect = index
 
     def render(
         self,
@@ -108,6 +113,7 @@ class RecordingSimulator:
 class FakeDialogs:
     def __init__(self) -> None:
         self.sound_path: Path | None = None
+        self.effect: SoundButtonConfig | None = None
         self.application_path: Path | None = None
         self.preset_selection: tuple[int, str] | None = None
         self.overwrite_answer = False
@@ -117,8 +123,8 @@ class FakeDialogs:
         self.preset_edit_result: PresetEditResult | None = None
         self.edited_presets: list[PresetConfig] = []
 
-    def choose_sound_file(self) -> Path | None:
-        return self.sound_path
+    def choose_button_assignment(self) -> Path | SoundButtonConfig | None:
+        return self.effect or self.sound_path
 
     def choose_application_file(self) -> Path | None:
         return self.application_path
@@ -223,6 +229,7 @@ class ControllerContext:
         self.tray = FakeTray()
         self.audio = FakeAudioCoordinator()
         self.playback = FakeSoundPlayback()
+        self.effect_changes: list[VoiceEffect | None] = []
         self.quit_count = 0
         self.controller = AppController(
             configuration_service=self.service,
@@ -236,6 +243,7 @@ class ControllerContext:
             audio_coordinator=self.audio,
             sound_playback=self.playback,
             quit_application=self.quit_application,
+            set_voice_effect=self.effect_changes.append,
         )
 
     def quit_application(self) -> None:
@@ -296,6 +304,37 @@ def test_import_and_clear_sound_update_service_and_both_views(tmp_path: Path) ->
 
     assert context.service.stored_configuration.active.sound_buttons[2].sound_id is None
     assert_views_show_service_state(context)
+
+
+def test_effect_button_toggles_the_microphone_and_replacement_switches_it_off(tmp_path):
+    context = ControllerContext(tmp_path)
+    effect = SoundButtonConfig(display_name="Телефон", voice_effect="telephone")
+    context.dialogs.effect = effect
+    context.controller.import_sound(2)
+    assert context.repository.draft.sound_buttons[2] == effect
+    context.dialogs.effect = SoundButtonConfig(display_name="Робот", voice_effect="robot")
+    context.controller.import_sound(3)
+
+    context.controller.handle_panel_event(SoundPressed(2))
+    assert context.main_window.active_voice_effect == 2
+    context.controller.handle_panel_event(SoundPressed(2))
+    assert context.main_window.active_voice_effect is None
+    context.controller.handle_panel_event(SoundPressed(2))
+    context.controller.handle_panel_event(SoundPressed(3))
+    assert context.main_window.active_voice_effect == 3
+    context.controller.handle_panel_event(SoundPressed(2))
+
+    context.dialogs.effect = None
+    context.controller.import_sound(2)
+    assert context.main_window.active_voice_effect == 2
+    context.dialogs.sound_path = tmp_path / "intro.wav"
+    context.dialogs.sound_path.write_bytes(b"audio")
+    context.controller.import_sound(2)
+
+    assert context.main_window.active_voice_effect is None
+    assert context.effect_changes == ["telephone", None, "telephone", "robot", "telephone", None]
+    assert context.playback.played == []
+    assert context.repository.draft.sound_buttons[2].sound_id == "sound-id.wav"
 
 
 @pytest.mark.parametrize("event", [PresetPressed(2), MutePressed(1)])

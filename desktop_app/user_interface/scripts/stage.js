@@ -88,17 +88,27 @@ function soundPad(index, mixer) {
   const clear = card.querySelector("[data-action=clear]");
   const number = mixer.state.sounds[index].number;
   card.querySelector("small").textContent = "Кнопка " + number;
-  clear.setAttribute("aria-label", "Очистить звук " + number);
-  return (sound, playing) => {
+  clear.setAttribute("aria-label", "Очистить назначение кнопки " + number);
+  return (sound, playing, effectActive) => {
+    const active = sound.voice_effect ? effectActive : playing;
     card.classList.toggle("empty", !sound.assigned);
-    card.classList.toggle("playing", playing);
-    card.querySelector(".playing-label").hidden = !playing;
+    card.classList.toggle("playing", active);
+    const indicator = card.querySelector(".playing-label");
+    indicator.hidden = !active;
+    indicator.querySelector(".long-label").textContent = sound.voice_effect ? "Эффект включён" : "Воспроизводится";
+    indicator.querySelector(".short-label").textContent = sound.voice_effect ? "Включён" : "Играет";
     play.textContent = sound.name;
-    play.setAttribute("aria-label", "Воспроизвести звук " + number + ": " + sound.name);
+    if (sound.voice_effect) {
+      play.setAttribute("aria-label", "Переключить эффект голоса: " + sound.name);
+      play.setAttribute("aria-pressed", effectActive);
+    } else {
+      play.setAttribute("aria-label", "Воспроизвести звук " + number + ": " + sound.name);
+      play.removeAttribute("aria-pressed");
+    }
     play.disabled = clear.disabled = !sound.assigned;
     const replace = card.querySelector("[data-action=import]");
     replace.textContent = sound.assigned ? "Заменить" : "Добавить";
-    replace.setAttribute("aria-label", replace.textContent + " звук " + number);
+    replace.setAttribute("aria-label", replace.textContent + " назначение кнопки " + number);
   };
 }
 
@@ -125,7 +135,7 @@ function connectMixer(channel) {
   function render() {
     const state = mixer.state;
     strips.forEach((update, i) => update(state.channels[i]));
-    pads.forEach(([i, update]) => update(state.sounds[i], state.playing.includes(i)));
+    pads.forEach(([i, update]) => update(state.sounds[i], state.playing.includes(i), state.active_voice_effect === i));
     presets.forEach((update, i) => update(state.presets[i]));
   }
   mixer.state_changed.connect(render);

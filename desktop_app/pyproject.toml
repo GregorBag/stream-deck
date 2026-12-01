@@ -22,7 +22,7 @@ namespaces = false
 
 [tool.setuptools.package-data]
 "user_interface" = ["*.html", "styles/*.css", "scripts/*.js"]
-"application.desktop.ui" = ["assets/*.qss", "assets/*.png", "assets/*.svg"]
+"application.desktop.ui" = ["assets/*.qss", "assets/*.png", "assets/*.svg", "assets/*.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

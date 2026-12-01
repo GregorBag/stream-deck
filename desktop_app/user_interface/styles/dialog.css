@@ -25,13 +25,9 @@ body[data-mode=color] #actions { padding-top:14px; border-top:1px solid var(--li
 .components label { min-width:0; font-weight:600; font-size:14px; }
 .components input { font:16px Consolas,monospace; color:#f1f3f6; }
 #hex { border-left:14px solid var(--swatch); }
-#preset, #application, #file { display:grid; gap:12px; }
-#apps, #entries { width:100%; min-height:160px; }
+#preset, #application { display:grid; gap:12px; }
+#apps { width:100%; min-height:160px; }
 option { padding:4px; }
-.path-row { display:flex; gap:8px; }
-#drives { width:78px; }
-#path { flex:1; }
-#file-error { color:#ffbaab; }
 #edit-channels, #edit-sounds { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; }
 .edit-card { display:grid; align-content:start; padding:12px; border:1px solid var(--line); border-radius:7px; gap:8px; min-width:0; }
 .edit-card b { overflow-wrap:anywhere; }

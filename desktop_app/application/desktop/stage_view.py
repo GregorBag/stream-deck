@@ -24,7 +24,7 @@ class MixerBridge(QObject):
         self._callbacks = callbacks
         self._state = configuration_state(create_default_stored_configuration(), ())
         self._state.update(
-            sound_order=list(SOUND_BUTTON_ORDER), playing=[],
+            sound_order=list(SOUND_BUTTON_ORDER), playing=[], active_voice_effect=-1,
         )
 
     @Property("QVariantMap", notify=state_changed)
@@ -108,3 +108,6 @@ class StageView:
 
     def set_playing_sounds(self, indices):
         self._bridge.update(playing=sorted(indices))
+
+    def set_active_voice_effect(self, index):
+        self._bridge.update(active_voice_effect=index if index is not None else -1)

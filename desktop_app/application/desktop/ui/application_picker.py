@@ -1,6 +1,9 @@
 """Выбор запущенной или установленной программы."""
 
-from application.desktop.ui.file_dialog import FileDialog
+from pathlib import Path
+
+from PySide6.QtWidgets import QFileDialog
+
 from application.desktop.ui.stage_dialog import StageDialog
 
 
@@ -33,8 +36,11 @@ class ApplicationPicker(StageDialog):
                 self.selected = self.items[index].path
                 self.accept()
         elif action == "browse":
-            path = FileDialog("Выберите программу", [".exe"], self).choose()
-            if path:
+            filename, _ = QFileDialog.getOpenFileName(
+                self, "Выберите программу", "", "Программы (*.exe)"
+            )
+            path = Path(filename)
+            if filename and path.suffix.lower() == ".exe":
                 self.selected = path
                 self.accept()
         else:

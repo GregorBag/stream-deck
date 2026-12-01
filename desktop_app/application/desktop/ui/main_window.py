@@ -125,6 +125,9 @@ class MainWindow:
     def set_playing_sounds(self, indices: set[int]) -> None:
         self.configuration_view_.set_playing_sounds(indices)
 
+    def set_active_voice_effect(self, index: int | None) -> None:
+        self.configuration_view_.set_active_voice_effect(index)
+
     def set_panel_connection_status(self, status: PanelConnectionStatus) -> None:
         text = {
             "disconnected": "Панель не подключена",

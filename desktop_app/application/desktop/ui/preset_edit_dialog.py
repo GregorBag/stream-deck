@@ -25,13 +25,13 @@ class PresetEditDialog(StageDialog):
     def __init__(
         self,
         choose_application: Callable[[], Path | None],
-        choose_sound: Callable[[], Path | None],
+        choose_assignment: Callable[[], Path | SoundButtonConfig | None],
         show_error: Callable[[str, str], None],
         parent: QWidget | None = None,
     ) -> None:
         super().__init__("editor", "Изменить пресет", (940, 640), parent)
         self._choose_application = choose_application
-        self._choose_sound = choose_sound
+        self._choose_assignment = choose_assignment
         self._show_error = show_error
         self._panel: PanelConfiguration | None = None
         self._sound_sources: list[Path | None] = [None] * 8
@@ -133,10 +133,16 @@ class PresetEditDialog(StageDialog):
         self._render()
 
     def _import_sound(self, index: int) -> None:
-        source = self._choose_sound()
-        if source is not None:
-            self._sound_sources[index] = source
-            self._render()
+        assert self._panel is not None
+        selection = self._choose_assignment()
+        if selection is None:
+            return
+        if isinstance(selection, SoundButtonConfig):
+            self._panel = PanelConfigurationEditor.set_sound(self._panel, index, selection)
+            self._sound_sources[index] = None
+        else:
+            self._sound_sources[index] = selection
+        self._render()
 
     def _clear_sound(self, index: int) -> None:
         assert self._panel is not None

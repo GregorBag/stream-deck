@@ -1,5 +1,7 @@
 from pathlib import Path
 
+from PySide6.QtWidgets import QFileDialog
+
 from application.desktop.ui.application_picker import ApplicationPicker
 from application.desktop.application_catalog import ApplicationCandidate
 
@@ -45,17 +47,15 @@ def test_cancel_keeps_selection_empty(in_next_dialog):
 
 
 def test_manual_executable_fallback(in_next_dialog, monkeypatch, tmp_path):
-    from application.desktop.ui.file_dialog import FileDialog
     path = tmp_path / "Custom.exe"
     path.touch()
-    original = FileDialog.choose
-    def open_exe(dialog):
-        def select_file(page):
-            page.change("#path", str(path))
-            page.click("#open")
-        in_next_dialog(select_file)
-        return original(dialog)
-    monkeypatch.setattr(FileDialog, "choose", open_exe)
+
+    def open_exe(parent, caption, directory, file_filter):
+        assert isinstance(parent, ApplicationPicker)
+        assert "*.exe" in file_filter
+        return str(path), ""
+
+    monkeypatch.setattr(QFileDialog, "getOpenFileName", open_exe)
     def browse(page):
         page.click("#other")
         page.expect("#browse", "el.hidden", False)

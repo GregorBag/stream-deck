@@ -370,6 +370,7 @@ def build_application(data_root: Path | None = None) -> RunningApplication:
         audio_coordinator=audio_coordinator,
         sound_playback=sound_playback,
         quit_application=application.quit,
+        set_voice_effect=lambda effect: audio_routing_service.set_voice_effect(effect),
         on_configuration_change=refresh_panel_lighting,
         restore_panel_connection=settings_controller.restore_panel_connection,
     )
