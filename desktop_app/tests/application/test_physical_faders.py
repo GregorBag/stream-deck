@@ -5,7 +5,7 @@ import pytest
 from application.audio.models import ChannelAudioUpdate
 from application.configuration.models import PresetConfig
 from panel.host.connection import PanelConnectionStatus
-from panel.host.events import MutePressed, PanelPauseChanged, PresetPressed
+from panel.host.events import MutePressed, PresetPressed
 from panel.host.protocol import PanelState
 from panel.host.session import PanelSample
 from test_app_controller import ControllerContext
@@ -65,19 +65,6 @@ def test_new_preset_is_not_overwritten_by_earlier_motion_in_same_batch(tmp_path)
     context.controller.handle_panel_sample(sample(210))
     assert volume(context) == pytest.approx(210 / 1023)
     assert context.service.stored_configuration.presets[0].panel.channels[0].volume == pytest.approx(600 / 1023)
-
-
-def test_pause_observes_motion_and_resume_requires_pickup_again(tmp_path):
-    context = connected_context(tmp_path)
-    context.controller.handle_panel_sample(sample(512, initial=True))
-    context.controller.handle_panel_event(PanelPauseChanged(True))
-    context.controller.handle_panel_sample(sample(50))
-    assert volume(context) == 0.5
-    context.controller.handle_panel_event(PanelPauseChanged(False))
-    context.controller.handle_panel_sample(sample(300))
-    assert volume(context) == 0.5
-    context.controller.handle_panel_sample(sample(510))
-    assert volume(context) == pytest.approx(510 / 1023)
 
 
 def test_manual_and_external_volume_changes_rearm_pickup(tmp_path):

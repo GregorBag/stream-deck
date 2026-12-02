@@ -1,13 +1,5 @@
-.sim main { grid-template: minmax(0,1fr) / minmax(170px,1.3fr) minmax(0,3.8fr) minmax(110px,.8fr); }
-.sim #presets { grid-template: repeat(4,1fr) / 1fr; }
-.sim .pad, .sim .preset { padding:14px; font-size:16px; text-align:left; }
-.sim .pad { display:flex; flex-direction:column; align-items:flex-start; justify-content:space-between; }
-.sim .pad strong { max-width:100%; overflow-wrap:anywhere; overflow:hidden; }
-.sim .caption { text-align:center; color:var(--sub); }
-.sim .target { position:absolute; bottom:var(--goal); left:10%; width:80%; border-top:2px dashed var(--accent); }
-.sim .strip h3 { height:2.4em; -webkit-line-clamp:2; }
 .screen-reader-only { position:absolute; width:1px; height:1px; padding:0; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
-.sim label, .settings label { cursor:pointer; }
+.settings label { cursor:pointer; }
 input[type=checkbox], .settings input { accent-color:var(--accent); }
 .settings-page { overflow-y:auto; scrollbar-gutter:stable; scrollbar-color:var(--line) var(--bg); }
 .settings { display:block; height:auto; min-height:100vh; }
@@ -60,9 +52,6 @@ input[type=checkbox], .settings input { accent-color:var(--accent); }
 .settings #brightness-lock[aria-pressed="true"] { border-color:var(--accent); }
 .settings #brightness-lock[aria-pressed="true"] circle { fill:currentColor; }
 @media(max-width:1090px) {
- .sim main { grid-template: minmax(0,1fr) / 170px minmax(0,1fr) 104px; gap:9px; }
- .sim .pad, .sim .preset { padding:8px; font-size:14px; }
- .sim .mute { font-size:12px; padding:4px; }
  .settings main { padding:0 16px 16px; }
  .settings section { padding:14px 16px; }
 }

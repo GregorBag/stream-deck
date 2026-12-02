@@ -44,13 +44,10 @@ from application.sounds.playback import SoundPlaybackService
 from application.sounds.qt_player import QtSoundPlayerFactory
 from application.desktop.ui.dialog_service import DialogService
 from application.desktop.ui.main_window import MainWindow, MainWindowCallbacks
-from application.desktop.ui.panel_simulator import PanelSimulator
 from application.desktop.ui.settings_dialog import SettingsDialog
 from panel.host.lighting import LightingSettings, LightingSettingsRepository
 from panel.host.lighting_frame import build_lighting_frame
 from panel.host.protocol import LedUpdate
-from panel.host.events import MutePressed, PresetPressed, SliderChanged, SoundPressed
-from panel.host.transport import EMULATOR_PORT
 from panel.host.worker import PanelCoordinator
 from application.desktop.ui.tray_controller import TrayCallbacks, TrayController
 
@@ -72,7 +69,6 @@ class RunningApplication:
     configuration_service: ConfigurationService
     sound_library: SoundLibrary
     main_window: MainWindow
-    simulator: PanelSimulator
     dialogs: DialogService
     settings_dialog: SettingsDialog
     tray: TrayController
@@ -97,7 +93,6 @@ class RunningApplication:
         self.audio_coordinator.close()
         self.tray.hide()
         self.main_window.hide()
-        self.simulator.hide()
         self.single_instance.close()
 
 
@@ -184,25 +179,6 @@ def build_application(data_root: Path | None = None) -> RunningApplication:
             edit_preset_requested=lambda index: controller().edit_preset(index),
         )
     )
-    panel_reference: list[PanelCoordinator] = []
-
-    def handle_simulator_event(event) -> None:
-        if panel_reference and panel_reference[0].selected_port == EMULATOR_PORT:
-            if isinstance(event, SliderChanged):
-                panel_reference[0].move_emulated_slider(event.channel_index, round(event.value * 1023))
-                return
-            if isinstance(event, SoundPressed):
-                panel_reference[0].press_emulated_button(event.button_index)
-                return
-            if isinstance(event, MutePressed):
-                panel_reference[0].press_emulated_button(event.channel_index + 8)
-                return
-            if isinstance(event, PresetPressed):
-                panel_reference[0].press_emulated_button(event.preset_index + 12)
-                return
-        controller().handle_panel_event(event)
-
-    simulator = PanelSimulator(handle_simulator_event)
     panel_status_consumers = []
 
     def receive_panel_events(events) -> None:
@@ -210,19 +186,15 @@ def build_application(data_root: Path | None = None) -> RunningApplication:
             controller().handle_panel_event(event)
 
     def report_panel_status(status) -> None:
-        simulator.set_physical_mode(status.port_name == EMULATOR_PORT)
         if controller_reference:
             controller().handle_panel_connection_status(status)
         for consumer in tuple(panel_status_consumers):
             consumer(status)
 
     def receive_panel_sample(sample) -> None:
-        if panel_reference[0].selected_port == EMULATOR_PORT:
-            simulator.set_physical_state(sample.state)
         controller().handle_panel_sample(sample)
 
     panel_coordinator = PanelCoordinator(receive_panel_events, report_panel_status, on_sample=receive_panel_sample)
-    panel_reference.append(panel_coordinator)
     settings_controller_reference: list[SettingsController] = []
     playing_buttons: set[int] = set()
 
@@ -239,10 +211,6 @@ def build_application(data_root: Path | None = None) -> RunningApplication:
             active_voice_effect_index=controller().active_voice_effect_index if controller_reference else None,
         )
         panel_coordinator.set_lighting(LedUpdate(brightness, frame.perimeter + frame.buttons))
-
-    def update_voice_effect_indicator(index: int | None) -> None:
-        simulator.set_active_voice_effect(index)
-        refresh_panel_lighting()
 
     routing_status_consumers: list[Callable[[AudioRoutingStatus], None]] = []
 
@@ -267,19 +235,16 @@ def build_application(data_root: Path | None = None) -> RunningApplication:
             button_index + 1,
             message,
         )
-        simulator.set_status(f"Ошибка воспроизведения: {message}")
         playing_buttons.discard(button_index)
         main_window.set_playing_sounds(playing_buttons)
         refresh_panel_lighting()
 
-    def report_sound_started(index: int, path: Path) -> None:
-        simulator.set_status(f"Воспроизводится: {path.stem}")
+    def report_sound_started(index: int, _path: Path) -> None:
         playing_buttons.add(index)
         main_window.set_playing_sounds(playing_buttons)
         refresh_panel_lighting()
 
     def report_sound_finished(index: int) -> None:
-        simulator.set_status("Воспроизведение завершено")
         playing_buttons.discard(index)
         main_window.set_playing_sounds(playing_buttons)
         refresh_panel_lighting()
@@ -347,15 +312,13 @@ def build_application(data_root: Path | None = None) -> RunningApplication:
         settings_dialog.set_panel_connection_status,
     ))
     panel_coordinator.on_ports_changed = settings_dialog.refresh_panel_ports
-    main_window.add_panel_pages(
-        simulator.widget,
+    main_window.add_settings_page(
         settings_dialog.widget,
         settings_dialog.refresh,
     )
     tray = TrayController(
         TrayCallbacks(
             open_main=lambda: controller().show_main_window(),
-            open_simulator=lambda: controller().show_simulator(),
             open_settings=lambda: controller().show_settings(),
             exit_application=lambda: controller().request_exit(),
         )
@@ -372,7 +335,6 @@ def build_application(data_root: Path | None = None) -> RunningApplication:
         editor=PanelConfigurationEditor(),
         sound_library=sound_library,
         main_window=main_window,
-        simulator=simulator,
         dialogs=dialogs,
         settings_dialog=settings_dialog,
         tray=tray,
@@ -382,7 +344,7 @@ def build_application(data_root: Path | None = None) -> RunningApplication:
         set_voice_effect=lambda effect: audio_routing_service.set_voice_effect(effect),
         on_configuration_change=refresh_panel_lighting,
         restore_panel_connection=settings_controller.restore_panel_connection,
-        on_voice_effect_change=update_voice_effect_indicator,
+        on_voice_effect_change=refresh_panel_lighting,
     )
     controller_reference.append(app_controller)
     refresh_panel_lighting()
@@ -394,7 +356,6 @@ def build_application(data_root: Path | None = None) -> RunningApplication:
         configuration_service=configuration_service,
         sound_library=sound_library,
         main_window=main_window,
-        simulator=simulator,
         dialogs=dialogs,
         settings_dialog=settings_dialog,
         tray=tray,

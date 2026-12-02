@@ -3,7 +3,6 @@ import pytest
 from panel.host.event_router import PanelEventRouter
 from panel.host.events import (
     MutePressed,
-    PanelPauseChanged,
     PresetPressed,
     SliderChanged,
     SoundPressed,
@@ -55,26 +54,6 @@ def test_route_dispatches_event_to_matching_operation(
     router.route(event)
 
     assert recorder.calls == [expected_call]
-
-
-def test_pause_blocks_control_events_until_resumed() -> None:
-    recorder = EventRecorder()
-    router = make_router(recorder)
-
-    router.route(PanelPauseChanged(True))
-    router.route(SliderChanged(0, 0.2))
-    router.route(MutePressed(0))
-    router.route(SoundPressed(0))
-    router.route(PresetPressed(0))
-
-    assert router.is_paused
-    assert recorder.calls == []
-
-    router.route(PanelPauseChanged(False))
-    router.route(MutePressed(3))
-
-    assert not router.is_paused
-    assert recorder.calls == [("toggle_mute", 3)]
 
 
 def test_unknown_event_is_rejected_without_callback() -> None:

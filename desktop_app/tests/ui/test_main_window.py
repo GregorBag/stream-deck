@@ -29,7 +29,6 @@ from application.configuration.models import (
     StoredConfiguration,
 )
 from application.desktop.ui.main_window import MainWindow, MainWindowCallbacks
-from application.desktop.ui.panel_simulator import PanelSimulator
 from application.desktop.ui.theme import make_icon
 
 
@@ -242,30 +241,31 @@ def test_header_does_not_claim_a_physical_panel_is_connected(qtbot):
 
 
 @pytest.mark.parametrize("channel_index", (1, 3))
-def test_simulator_mute_icon_follows_rendered_state(qtbot, channel_index, stage_browser):
-    view = PanelSimulator(lambda event: None)
-    qtbot.addWidget(view.widget)
-    view.show()
-    page = stage_browser(view.widget)
-    channels = list(make_stored_configuration().active.channels)
+def test_configuration_mute_icon_follows_rendered_state(qtbot, channel_index, stage_browser):
+    window = MainWindow(make_callbacks())
+    qtbot.addWidget(window.widget)
+    stored = make_stored_configuration()
+    window.show()
+    page = stage_browser(window.configuration_view_.widget)
+    channels = list(stored.active.channels)
     selector = f".strip:nth-child({channel_index + 1}) .mute"
     for muted in (True, False, True):
         channels[channel_index] = replace(channels[channel_index], muted=muted)
-        view.render(replace(make_stored_configuration().active, channels=tuple(channels)))
+        window.render(replace(stored, active=replace(stored.active, channels=tuple(channels))))
         page.expect(selector, "el.getAttribute('aria-pressed')", str(muted).lower())
         page.expect(selector, "el.lastElementChild.textContent", "Включить звук" if muted else "Заглушить")
 
 
 @pytest.mark.parametrize("value", (0, 100))
-def test_simulator_fader_reaches_visible_track_ends(qtbot, value, stage_browser):
-    view = PanelSimulator(lambda event: None)
-    qtbot.addWidget(view.widget)
-    panel = make_stored_configuration().active
-    channels = list(panel.channels)
+def test_configuration_fader_reaches_visible_track_ends(qtbot, value, stage_browser):
+    window = MainWindow(make_callbacks())
+    qtbot.addWidget(window.widget)
+    stored = make_stored_configuration()
+    channels = list(stored.active.channels)
     channels[1] = replace(channels[1], volume=value / 100)
-    view.render(replace(panel, channels=tuple(channels)))
-    view.show()
-    page = stage_browser(view.widget)
+    window.render(replace(stored, active=replace(stored.active, channels=tuple(channels))))
+    window.show()
+    page = stage_browser(window.configuration_view_.widget)
     page.expect(".strip:nth-child(2) input", "el.valueAsNumber", value)
     assert page.element(".strip:nth-child(2) .fader", """{
         const track = el.querySelector('.track').getBoundingClientRect();

@@ -20,7 +20,6 @@ from application.desktop.web_page import WebPanel
 @dataclass(frozen=True)
 class TrayCallbacks:
     open_main: Callable[[], None]
-    open_simulator: Callable[[], None]
     open_settings: Callable[[], None]
     exit_application: Callable[[], None]
 
@@ -31,11 +30,11 @@ class TrayMenu(WebPanel):
         super().__init__("tray.html", "tray_menu", {}, window)
         self.window = window
         self._commands = {
-            "open": callbacks.open_main, "simulator": callbacks.open_simulator,
+            "open": callbacks.open_main,
             "settings": callbacks.open_settings, "exit": callbacks.exit_application,
         }
         window.setAttribute(Qt.WA_QuitOnClose, False)
-        window.setFixedSize(220, 182)
+        window.setFixedSize(220, 142)
         layout = QVBoxLayout(window)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.addWidget(self.widget)

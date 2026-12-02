@@ -1,3 +1,4 @@
+import logging
 from pathlib import Path
 
 import pytest
@@ -92,22 +93,6 @@ class RecordingMainWindow:
         self.selected_pages.append(page)
         self.show()
         self.activate()
-
-
-class RecordingSimulator:
-    def __init__(self) -> None:
-        self.rendered: list[PanelConfiguration] = []
-        self.show_count = 0
-        self.statuses: list[str] = []
-
-    def render(self, panel: PanelConfiguration) -> None:
-        self.rendered.append(panel)
-
-    def show(self) -> None:
-        self.show_count += 1
-
-    def set_status(self, message: str) -> None:
-        self.statuses.append(message)
 
 
 class FakeDialogs:
@@ -223,7 +208,6 @@ class ControllerContext:
             self.sound_library,
         )
         self.main_window = RecordingMainWindow()
-        self.simulator = RecordingSimulator()
         self.dialogs = FakeDialogs()
         self.settings = FakeSettingsDialog()
         self.tray = FakeTray()
@@ -236,7 +220,6 @@ class ControllerContext:
             editor=PanelConfigurationEditor(),
             sound_library=self.sound_library,
             main_window=self.main_window,
-            simulator=self.simulator,
             dialogs=self.dialogs,
             settings_dialog=self.settings,
             tray=self.tray,
@@ -252,13 +235,11 @@ class ControllerContext:
     def clear_renders(self) -> None:
         self.main_window.rendered.clear()
         self.main_window.audio_states.clear()
-        self.simulator.rendered.clear()
 
 
 def assert_views_show_service_state(context: ControllerContext) -> None:
     stored = context.service.stored_configuration
     assert context.main_window.rendered == [stored]
-    assert context.simulator.rendered == [stored.active]
 
 
 def test_volume_mute_and_channel_changes_update_service_and_both_views(
@@ -678,7 +659,7 @@ def test_unassigning_channel_clears_its_runtime_state(tmp_path: Path) -> None:
     assert context.main_window.audio_states[-1] == ()
 
 
-def test_panel_events_route_to_configuration_and_sound_status(tmp_path: Path) -> None:
+def test_panel_events_route_to_configuration_and_ignore_unassigned_sound(tmp_path: Path) -> None:
     initial = create_default_stored_configuration()
     preset_panel = PanelConfigurationEditor.set_volume(initial.active, 0, 0.4)
     stored = StoredConfiguration(
@@ -694,7 +675,7 @@ def test_panel_events_route_to_configuration_and_sound_status(tmp_path: Path) ->
     context.controller.handle_panel_event(PresetPressed(3))
 
     assert context.service.stored_configuration.active == preset_panel
-    assert context.simulator.statuses == ["Кнопка 6 не настроена"]
+    assert context.playback.played == []
 
 
 def test_press_sound_resolves_library_copy_and_starts_playback(
@@ -705,7 +686,6 @@ def test_press_sound_resolves_library_copy_and_starts_playback(
     source.write_bytes(b"wave")
     context.dialogs.sound_path = source
     context.controller.import_sound(0)
-    context.simulator.statuses.clear()
 
     context.controller.press_sound(0)
 
@@ -713,16 +693,15 @@ def test_press_sound_resolves_library_copy_and_starts_playback(
     path = context.sound_library.resolve(sound.sound_id or "")
     assert path is not None
     assert context.playback.played == [(0, path)]
-    assert context.simulator.statuses == ["Воспроизводится: intro"]
 
 
 def test_press_sound_handles_empty_button_missing_file_and_player_error(
-    tmp_path: Path,
+    tmp_path: Path, caplog, monkeypatch,
 ) -> None:
+    monkeypatch.setattr(logging.getLogger("application"), "propagate", True)
     context = ControllerContext(tmp_path)
 
     context.controller.press_sound(1)
-    assert context.simulator.statuses[-1] == "Кнопка 5 не настроена"
     assert context.playback.played == []
 
     source = tmp_path / "intro.mp3"
@@ -735,16 +714,15 @@ def test_press_sound_handles_empty_button_missing_file_and_player_error(
     imported_path.unlink()
 
     context.controller.press_sound(0)
-    assert context.simulator.statuses[-1] == "Звуковой файл не найден: intro"
+    assert "Звуковой файл не найден: intro" in caplog.text
 
     source.write_bytes(b"mp3")
     context.dialogs.sound_path = source
     context.controller.import_sound(0)
     context.playback.play_error = RuntimeError("декодер недоступен")
     context.controller.press_sound(0)
-    assert context.simulator.statuses[-1] == (
-        "Ошибка воспроизведения: декодер недоступен"
-    )
+    assert "Ошибка воспроизведения звуковой кнопки" in caplog.text
+    assert "декодер недоступен" in caplog.text
 
 
 def test_saving_to_occupied_preset_requires_confirmation(tmp_path: Path) -> None:
@@ -777,17 +755,15 @@ def test_show_commands_open_requested_surfaces(tmp_path: Path) -> None:
     context = ControllerContext(tmp_path)
 
     context.controller.show_main_window()
-    context.controller.show_simulator()
     context.controller.show_settings()
     context.controller.handle_instance_command("show")
     context.controller.handle_instance_command("ping")
 
     assert context.main_window.selected_pages == [
-        "configuration", "simulator", "settings", "configuration",
+        "configuration", "settings", "configuration",
     ]
-    assert context.main_window.show_count == 4
-    assert context.main_window.activate_count == 4
-    assert context.simulator.show_count == 0
+    assert context.main_window.show_count == 3
+    assert context.main_window.activate_count == 3
     assert context.settings.open_count == 0
 
     with pytest.raises(ValueError, match="Неизвестная команда экземпляра"):

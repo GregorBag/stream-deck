@@ -13,7 +13,6 @@ class CallbackRecorder:
     def callbacks(self) -> TrayCallbacks:
         return TrayCallbacks(
             open_main=lambda: self.calls.append("open_main"),
-            open_simulator=lambda: self.calls.append("open_simulator"),
             open_settings=lambda: self.calls.append("open_settings"),
             exit_application=lambda: self.calls.append("exit_application"),
         )
@@ -36,11 +35,11 @@ def test_is_available_delegates_to_qt(
 def test_tray_menu_contains_actions_and_forwards_callbacks(qtbot: QtBot, stage_browser) -> None:
     recorder = CallbackRecorder()
     tray = TrayController(recorder.callbacks())
-    for count, command in enumerate(("open", "simulator", "settings", "exit"), 1):
+    for count, command in enumerate(("open", "settings", "exit"), 1):
         tray.icon.activated.emit(QSystemTrayIcon.ActivationReason.Context)
         page = stage_browser(tray.menu.widget)
         assert page.evaluate("Array.from(document.querySelectorAll('button'), b => b.textContent)") == [
-            "Открыть", "Симулятор панели", "Настройки", "Выход",
+            "Открыть", "Настройки", "Выход",
         ]
         page.click("#" + command)
         qtbot.waitUntil(lambda: len(recorder.calls) == count)
@@ -48,7 +47,6 @@ def test_tray_menu_contains_actions_and_forwards_callbacks(qtbot: QtBot, stage_b
 
     assert recorder.calls == [
         "open_main",
-        "open_simulator",
         "open_settings",
         "exit_application",
     ]

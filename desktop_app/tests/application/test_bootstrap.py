@@ -204,16 +204,16 @@ def test_build_assembles_playback_callbacks_and_closes_once(
 
     running = bootstrap.build_application(tmp_path)
     playback = RecordingSoundPlayback.instances[-1]
-
+    playing = []
+    monkeypatch.setattr(running.main_window, "set_playing_sounds", lambda indices: playing.append(set(indices)))
 
     assert isinstance(playback.factory, RecordingSoundPlayerFactory)
     assert running.sound_playback is playback
     playback.on_started(0, Path("intro.wav"))
-    assert running.simulator.state["status"] == "Воспроизводится: intro"
     playback.on_finished(0)
-    assert running.simulator.state["status"] == "Воспроизведение завершено"
+    playback.on_started(0, Path("intro.wav"))
     playback.on_error(0, "bad file")
-    assert running.simulator.state["status"] == "Ошибка воспроизведения: bad file"
+    assert playing == [{0}, set(), {0}, set()]
 
     running.close()
     running.close()

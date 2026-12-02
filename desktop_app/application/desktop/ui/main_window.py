@@ -84,14 +84,11 @@ class MainWindow:
     def widget(self) -> QMainWindow:
         return self._widget
 
-    def add_panel_pages(
+    def add_settings_page(
         self,
-        simulator: QWidget,
         settings: QWidget,
         refresh_settings: Callable[[], None],
     ) -> None:
-        self._pages.addWidget(simulator)
-        self._navigation.addTab(make_icon("panel", NAV_ICON_COLOR), "Симулятор панели")
         self._pages.addWidget(settings)
         self._navigation.addTab(make_icon("settings", NAV_ICON_COLOR), "Настройки")
         self._refresh_settings = refresh_settings
@@ -99,9 +96,9 @@ class MainWindow:
 
     def show_page(
         self,
-        page: Literal["configuration", "simulator", "settings"],
+        page: Literal["configuration", "settings"],
     ) -> None:
-        index = ("configuration", "simulator", "settings").index(page)
+        index = ("configuration", "settings").index(page)
         self.activate()
         if self._navigation.currentIndex() == index:
             self._refresh_page(index)
@@ -109,7 +106,7 @@ class MainWindow:
             self._navigation.setCurrentIndex(index)
 
     def _refresh_page(self, index: int) -> None:
-        if index == 2 and self._refresh_settings is not None:
+        if index == 1 and self._refresh_settings is not None:
             self._refresh_settings()
 
     def render(

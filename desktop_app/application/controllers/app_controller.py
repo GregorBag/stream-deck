@@ -4,7 +4,6 @@ from dataclasses import replace
 import logging
 from pathlib import Path
 
-from application.desktop.ui.panel_layout import SOUND_BUTTON_NUMBERS
 from application.audio.models import AudioTarget, ChannelAudioUpdate
 from application.configuration.models import (
     ChannelKind,
@@ -13,7 +12,6 @@ from application.configuration.models import (
     SoundButtonConfig,
 )
 from panel.host.event_router import PanelEventRouter
-from panel.host.events import PanelPauseChanged
 from panel.host.fader_pickup import FaderPickup
 from panel.host.session import PanelSample
 from application.desktop.ui.preset_edit_dialog import PresetEditResult
@@ -31,7 +29,6 @@ class AppController:
         editor,
         sound_library,
         main_window,
-        simulator,
         dialogs,
         settings_dialog,
         tray,
@@ -47,7 +44,6 @@ class AppController:
         self._editor = editor
         self._sound_library = sound_library
         self._main_window = main_window
-        self._simulator = simulator
         self._dialogs = dialogs
         self._settings_dialog = settings_dialog
         self._tray = tray
@@ -58,7 +54,7 @@ class AppController:
         self._active_effect: tuple[int, SoundButtonConfig] | None = None
         self._restore_panel_connection = restore_panel_connection
         self._on_configuration_change = on_configuration_change or (lambda stored: None)
-        self._on_voice_effect_change = on_voice_effect_change or (lambda index: None)
+        self._on_voice_effect_change = on_voice_effect_change or (lambda: None)
         self._audio_states: dict[int, ChannelAudioUpdate] = {}
         self._audio_revision = 0
         self._faders = tuple(FaderPickup() for _ in range(4))
@@ -95,9 +91,6 @@ class AppController:
 
     def show_main_window(self) -> None:
         self._main_window.show_page("configuration")
-
-    def show_simulator(self) -> None:
-        self._main_window.show_page("simulator")
 
     def show_settings(self) -> None:
         self._main_window.show_page("settings")
@@ -300,9 +293,7 @@ class AppController:
             or not isinstance(button_index, int)
             or not 0 <= button_index < len(buttons)
         ):
-            message = "Неизвестная звуковая кнопка"
-            _LOGGER.warning(message)
-            self._simulator.set_status(message)
+            _LOGGER.warning("Неизвестная звуковая кнопка")
             return
 
         sound = buttons[button_index]
@@ -311,29 +302,17 @@ class AppController:
             self._select_voice_effect(None if self._active_effect == selection else selection)
             return
         if sound.sound_id is None:
-            self._simulator.set_status(
-                f"Кнопка {SOUND_BUTTON_NUMBERS[button_index]} не настроена"
-            )
             return
 
         path = self._sound_library.resolve(sound.sound_id)
         if path is None:
-            message = f"Звуковой файл не найден: {sound.display_name}"
-            _LOGGER.error(message)
-            self._simulator.set_status(message)
+            _LOGGER.error("Звуковой файл не найден: %s", sound.display_name)
             return
 
         try:
-            started = self._sound_playback.play(button_index, path)
-        except Exception as error:
-            details = str(error).strip() or type(error).__name__
+            self._sound_playback.play(button_index, path)
+        except Exception:
             _LOGGER.exception("Ошибка воспроизведения звуковой кнопки")
-            self._simulator.set_status(
-                f"Ошибка воспроизведения: {details}"
-            )
-            return
-        if started:
-            self._simulator.set_status(f"Воспроизводится: {sound.display_name}")
 
     @property
     def active_voice_effect_index(self) -> int | None:
@@ -342,13 +321,8 @@ class AppController:
     def _select_voice_effect(self, selection: tuple[int, SoundButtonConfig] | None) -> None:
         self._active_effect = selection
         self._set_voice_effect(selection[1].voice_effect if selection is not None else None)
-        index = self.active_voice_effect_index
-        self._main_window.set_active_voice_effect(index)
-        self._simulator.set_status(
-            f"Включён эффект: {selection[1].display_name}" if selection is not None
-            else "Эффект голоса выключен"
-        )
-        self._on_voice_effect_change(index)
+        self._main_window.set_active_voice_effect(self.active_voice_effect_index)
+        self._on_voice_effect_change()
 
     def handle_audio_updates(
         self,
@@ -402,11 +376,7 @@ class AppController:
         self._refresh()
 
     def handle_panel_event(self, event) -> None:
-        pause_changed = isinstance(event, PanelPauseChanged) and event.is_paused != self._event_router.is_paused
         self._event_router.route(event)
-        if pause_changed:
-            self._arm_faders()
-            self._refresh()
 
     def _arm_faders(self) -> None:
         for fader in self._faders:
@@ -432,7 +402,7 @@ class AppController:
             physical_value = raw_value / 1023
             channel = panel.channels[index]
             fader = self._faders[index]
-            if self._event_router.is_paused or channel.channel_kind == "unassigned":
+            if channel.channel_kind == "unassigned":
                 fader.observe(physical_value)
                 continue
             value = fader.update(physical_value, channel.volume)
@@ -515,15 +485,6 @@ class AppController:
             for index in sorted(self._audio_states)
         )
         self._main_window.render(stored, audio_states)
-        self._simulator.render(stored.active)
-        if hasattr(self._simulator, "set_active_slot"):
-            self._simulator.set_active_slot(stored.active_preset_slot)
-        if hasattr(self._simulator, "set_fader_pickup"):
-            self._simulator.set_fader_pickup(tuple(
-                self._physical_connected and channel.channel_kind != "unassigned"
-                and fader.direction(channel.volume) is not None
-                for channel, fader in zip(stored.active.channels, self._faders, strict=True)
-            ))
         self._on_configuration_change(stored)
 
     def _finish_exit(self) -> None:

@@ -4,7 +4,7 @@ QWidget {
 }
 QMainWindow, QDialog, QMenu, QMessageBox { background: #090d20; }
 QLabel { background: transparent; border: none; }
-QWidget#main_shell, QWidget#configuration_page, QWidget#panel_simulator,
+QWidget#main_shell, QWidget#configuration_page,
 QWidget#settings_page { background: #090d20; }
 QFrame#brand_header {
     background: #212630; border-bottom: 1px solid #3c444f;

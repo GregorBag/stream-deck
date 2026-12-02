@@ -51,19 +51,9 @@ class PresetPressed:
         _require_index(self.preset_index, PRESET_COUNT)
 
 
-@dataclass(frozen=True)
-class PanelPauseChanged:
-    is_paused: bool
-
-    def __post_init__(self) -> None:
-        if not isinstance(self.is_paused, bool):
-            raise ValueError("Состояние паузы должно быть логическим значением")
-
-
 PanelEvent = (
     SliderChanged
     | MutePressed
     | SoundPressed
     | PresetPressed
-    | PanelPauseChanged
 )

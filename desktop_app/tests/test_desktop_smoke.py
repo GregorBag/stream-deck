@@ -98,26 +98,21 @@ def test_tabs_and_tray_navigate_within_main_window(
         assert header.findChild(QTabBar) is tabs
         for width in (880, 1280):
             running.main_window.widget.resize(width, 820)
-            qtbot.waitUntil(lambda: tabs.tabRect(2).right() == tabs.width() - 1)
-            assert abs(tabs.tabRect(0).width() - tabs.tabRect(2).width()) <= 1
+            qtbot.waitUntil(lambda: tabs.tabRect(1).right() == tabs.width() - 1)
+            assert abs(tabs.tabRect(0).width() - tabs.tabRect(1).width()) <= 1
         assert [tabs.tabText(index) for index in range(tabs.count())] == [
-            "Конфигурация", "Симулятор панели", "Настройки",
+            "Конфигурация", "Настройки",
         ]
         assert tabs.currentIndex() == 0
-        assert not running.simulator.widget.isWindow()
         assert not running.settings_dialog.widget.isWindow()
+
+        configuration = stage_browser(running.main_window.configuration_view_.widget)
+        assert configuration.evaluate("!document.querySelector('#pause')")
+        configuration.change(".strip input", 42, "input")
+        qtbot.waitUntil(lambda: running.configuration_service.stored_configuration.active.channels[0].volume == .42)
 
         qtbot.mouseClick(
             tabs, Qt.LeftButton, pos=tabs.tabRect(1).center(),
-        )
-        assert running.simulator.widget.isVisible()
-        running.main_window.show_page("simulator")
-        stage_browser(running.simulator.widget).change(".strip input", 42, "input")
-        qtbot.waitUntil(lambda: running.configuration_service.stored_configuration.active.channels[0].volume == .42)
-        running.main_window.show_page("configuration")
-
-        qtbot.mouseClick(
-            tabs, Qt.LeftButton, pos=tabs.tabRect(2).center(),
         )
         assert running.settings_dialog.widget.isVisible()
         settings = stage_browser(running.settings_dialog.widget)
@@ -132,7 +127,7 @@ def test_tabs_and_tray_navigate_within_main_window(
             stage_browser(running.tray.menu.widget).click("#" + command)
             qtbot.waitUntil(running.main_window.is_visible)
 
-        for expected_index, command in enumerate(("open", "simulator", "settings")):
+        for expected_index, command in enumerate(("open", "settings")):
             running.main_window.widget.showMinimized()
             running.main_window.hide()
             select_tray_command(command)
@@ -153,7 +148,6 @@ def test_tabs_and_tray_navigate_within_main_window(
         running.controller.show_main_window()
         active = running.configuration_service.stored_configuration.active
         assert active.channels[0].volume == 0.42
-        assert not running.simulator.widget.isVisible()
         assert not running.settings_dialog.widget.isVisible()
         assert tabs.currentIndex() == 0
     finally:
@@ -177,7 +171,6 @@ def test_desktop_configuration_round_trip(
     monkeypatch.setattr(bootstrap, "AudioRoutingService", FakeRoutingService)
     running = bootstrap.build_application(tmp_path)
     qtbot.addWidget(running.main_window.widget)
-    qtbot.addWidget(running.simulator.widget)
     try:
         monkeypatch.setattr(
             running.dialogs,
@@ -186,11 +179,9 @@ def test_desktop_configuration_round_trip(
         )
         running.controller.start(background=False, draft_available=False)
 
-        running.main_window.show_page("simulator")
-        stage_browser(running.simulator.widget).change(".strip input", 42, "input")
-        qtbot.waitUntil(lambda: running.configuration_service.stored_configuration.active.channels[0].volume == .42)
-        running.main_window.show_page("configuration")
         browser = stage_browser(running.main_window.configuration_view_.widget)
+        browser.change(".strip input", 42, "input")
+        qtbot.waitUntil(lambda: running.configuration_service.stored_configuration.active.channels[0].volume == .42)
         browser.expect(".strip input", "el.valueAsNumber", 42)
         browser.click("#save")
         browser.expect(".preset.chosen h3", "el.textContent", "Стрим")

@@ -4,7 +4,6 @@ import pytest
 
 from panel.host.events import (
     MutePressed,
-    PanelPauseChanged,
     PresetPressed,
     SliderChanged,
     SoundPressed,
@@ -61,12 +60,6 @@ def test_button_events_accept_boundary_indexes() -> None:
     assert SoundPressed(7).button_index == 7
     assert PresetPressed(0).preset_index == 0
     assert PresetPressed(3).preset_index == 3
-
-
-@pytest.mark.parametrize("is_paused", (0, 1, None, "yes"))
-def test_pause_event_requires_boolean(is_paused: object) -> None:
-    with pytest.raises(ValueError):
-        PanelPauseChanged(is_paused)
 
 
 def test_events_are_immutable() -> None:

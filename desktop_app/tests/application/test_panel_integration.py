@@ -155,13 +155,12 @@ def test_stage_tracks_audio_and_emulated_pickup(qtbot, tmp_path, monkeypatch, st
         ),))
         browser.expect(".strip output", "el.textContent", "70")
         connect_emulator(qtbot, running, stage_browser)
+        running.main_window.show_page("configuration")
         assert "Подхват" not in browser.evaluate("document.body.innerText")
-        running.main_window.show_page("simulator")
-        sim = stage_browser(running.simulator.widget)
-        sim.change(".strip input", 40, "input")
+        running.panel_coordinator.move_emulated_slider(0, round(0.4 * 1023))
         qtbot.waitUntil(lambda: running.panel_coordinator.latest_state.sliders[0] == round(0.4 * 1023))
         browser.expect(".strip input", "el.valueAsNumber", 70)
-        sim.change(".strip input", 71, "input")
+        running.panel_coordinator.move_emulated_slider(0, round(0.71 * 1023))
         browser.expect(".strip output", "el.textContent", "71")
         browser.expect(".strip .mute", "el.getAttribute('aria-pressed')", "true")
         assert not errors
@@ -169,24 +168,24 @@ def test_stage_tracks_audio_and_emulated_pickup(qtbot, tmp_path, monkeypatch, st
         running.close()
 
 
-def test_gui_emulator_buttons_route_once_and_lighting_follows_mute(qtbot, tmp_path, monkeypatch, stage_browser):
+def test_emulated_buttons_route_once_and_lighting_follows_mute(qtbot, tmp_path, monkeypatch, stage_browser):
     running, transports = build_running(qtbot, tmp_path, monkeypatch)
     try:
         connect_emulator(qtbot, running, stage_browser)
         qtbot.waitUntil(lambda: running.panel_coordinator.latest_state is not None)
         assert running.panel_coordinator.latest_state.sliders == (0, 0, 0, 0)
         assert running.configuration_service.stored_configuration.active.channels[0].volume == 1.0
-        running.main_window.show_page("simulator")
-        sim = stage_browser(running.simulator.widget)
+        running.main_window.show_page("configuration")
+        browser = stage_browser(running.main_window.configuration_view_.widget)
         assert not running.configuration_service.stored_configuration.active.channels[0].muted
-        sim.click(".mute")
+        running.panel_coordinator.press_emulated_button(8)
         qtbot.waitUntil(lambda: running.configuration_service.stored_configuration.active.channels[0].muted)
         qtbot.waitUntil(lambda: any(data.startswith(b"LEDS ") for data in transports[0].sent))
         def latest_led():
             values = [message for data in transports[0].sent for message in StreamDecoder().feed(data).messages if isinstance(message, LedUpdate)]
             return values[-1] if values else None
         qtbot.waitUntil(lambda: latest_led() is not None and latest_led().colors[16] == (128, 0, 0))
-        sim.expect(".mute", "el.getAttribute('aria-pressed')", "true")
+        browser.expect(".mute", "el.getAttribute('aria-pressed')", "true")
         running.main_window.show_page("settings")
         stage_browser(running.settings_dialog.widget).click("#disconnect")
         qtbot.waitUntil(lambda: running.panel_coordinator.status.code == "disconnected")
@@ -222,8 +221,7 @@ def test_color_save_updates_transport_and_fourth_preset_button_uses_protocol(qtb
         settings.expect("#brightness", "el.max", "100")
         settings.change("#brightness", 100)
         qtbot.waitUntil(lambda: has_color(100, (32, 64, 96)))
-        running.main_window.show_page("simulator")
-        stage_browser(running.simulator.widget).click(".preset:last-child")
+        running.panel_coordinator.press_emulated_button(15)
         qtbot.waitUntil(lambda: running.configuration_service.stored_configuration.active_preset_slot == 4)
         assert running.configuration_service.stored_configuration.active.channels[0].volume == 0.2
         assert running.configuration_service.stored_configuration.presets[0].panel == panel
@@ -258,7 +256,7 @@ def test_playback_callbacks_update_programmable_button_lighting(qtbot, tmp_path,
         running.close()
 
 
-def test_voice_effect_switch_updates_button_lights_and_simulator(qtbot, tmp_path, monkeypatch, stage_browser):
+def test_voice_effect_card_updates_button_lights_and_configuration(qtbot, tmp_path, monkeypatch, stage_browser):
     from application.configuration.models import SoundButtonConfig
     from panel.host.lighting import LightingSettings
 
@@ -273,8 +271,8 @@ def test_voice_effect_switch_updates_button_lights_and_simulator(qtbot, tmp_path
         running.configuration_service.replace_active(replace(panel, sound_buttons=assignments))
         connect_emulator(qtbot, running, stage_browser)
         qtbot.waitUntil(lambda: running.panel_coordinator.latest_state is not None)
-        running.main_window.show_page("simulator")
-        simulator = stage_browser(running.simulator.widget)
+        running.main_window.show_page("configuration")
+        browser = stage_browser(running.main_window.configuration_view_.widget)
 
         def latest_button_colors():
             frames = [
@@ -290,20 +288,22 @@ def test_voice_effect_switch_updates_button_lights_and_simulator(qtbot, tmp_path
         qtbot.waitUntil(lambda: latest_button_colors() == (ready, ready))
 
         first, second = '.pad[data-index="0"]', '.pad[data-index="1"]'
-        simulator.expect(first, "el.classList.contains('effect-ready') && el.getAttribute('aria-pressed')", "false")
-        simulator.click(first)
+        browser.expect(first, "el.classList.contains('effect-ready')", True)
+        browser.expect(f"{first} .sound-name", "el.getAttribute('aria-pressed')", "false")
+        browser.click(f"{first} small")
         qtbot.waitUntil(lambda: latest_button_colors() == (active, ready))
-        simulator.expect(first, "el.classList.contains('effect-active') && el.getAttribute('aria-pressed')", "true")
+        browser.expect(first, "el.classList.contains('effect-active')", True)
+        browser.expect(f"{first} .sound-name", "el.getAttribute('aria-pressed')", "true")
         assert running.audio_routing_service.voice_effect == "echo"
 
-        simulator.click(second)
+        browser.click(f"{second} small")
         qtbot.waitUntil(lambda: latest_button_colors() == (ready, active))
-        simulator.expect(first, "el.classList.contains('effect-ready') && !el.classList.contains('effect-active')", True)
-        simulator.expect(second, "el.classList.contains('effect-active')", True)
+        browser.expect(first, "el.classList.contains('effect-ready') && !el.classList.contains('effect-active')", True)
+        browser.expect(second, "el.classList.contains('effect-active')", True)
 
-        simulator.click(second)
+        browser.click(f"{second} small")
         qtbot.waitUntil(lambda: latest_button_colors() == (ready, ready))
-        simulator.expect(second, "el.classList.contains('effect-ready') && !el.classList.contains('effect-active')", True)
+        browser.expect(second, "el.classList.contains('effect-ready') && !el.classList.contains('effect-active')", True)
         assert running.audio_routing_service.voice_effect is None
     finally:
         running.close()
@@ -319,27 +319,21 @@ def test_emulated_fader_waits_for_pickup_and_keeps_physical_position_on_preset_c
         running.configuration_service.save_active_to_preset(4, "Четвёртый")
         running.controller.load_preset(0)
         connect_emulator(qtbot, running, stage_browser)
-        running.main_window.show_page("simulator")
-        sim = stage_browser(running.simulator.widget)
         qtbot.waitUntil(lambda: running.panel_coordinator.latest_state is not None)
-        sim.expect(".strip input", "el.valueAsNumber", 0)
-        sim.expect(".target", "el.hidden", False)
-        sim.change(".strip input", 40, "input")
+        assert running.panel_coordinator.latest_state.sliders[0] == 0
+        running.panel_coordinator.move_emulated_slider(0, round(0.4 * 1023))
         qtbot.waitUntil(lambda: running.panel_coordinator.latest_state.sliders[0] == round(0.4 * 1023))
         assert running.configuration_service.stored_configuration.active.channels[0].volume == 0.7
-        sim.change(".strip input", 69, "input")
+        running.panel_coordinator.move_emulated_slider(0, round(0.69 * 1023))
         qtbot.waitUntil(lambda: abs(running.configuration_service.stored_configuration.active.channels[0].volume - 0.69) < 0.001)
-        sim.expect(".target", "el.hidden", True)
-        running.main_window.show_page("simulator")
-        stage_browser(running.simulator.widget).click(".preset:last-child")
+        running.panel_coordinator.press_emulated_button(15)
         qtbot.waitUntil(lambda: running.configuration_service.stored_configuration.active_preset_slot == 4)
         assert running.configuration_service.stored_configuration.active.channels[0].volume == 0.2
-        sim.expect(".strip input", "el.valueAsNumber", 69)
-        sim.expect(".target", "el.hidden", False)
-        sim.change(".strip input", 40, "input")
+        assert running.panel_coordinator.latest_state.sliders[0] == round(0.69 * 1023)
+        running.panel_coordinator.move_emulated_slider(0, round(0.4 * 1023))
         qtbot.waitUntil(lambda: running.panel_coordinator.latest_state.sliders[0] == round(0.4 * 1023))
         assert running.configuration_service.stored_configuration.active.channels[0].volume == 0.2
-        sim.change(".strip input", 21, "input")
+        running.panel_coordinator.move_emulated_slider(0, round(0.21 * 1023))
         qtbot.waitUntil(lambda: abs(running.configuration_service.stored_configuration.active.channels[0].volume - 0.21) < 0.001)
     finally:
         running.close()
