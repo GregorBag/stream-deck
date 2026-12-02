@@ -101,7 +101,10 @@ def test_lighting_save_and_palette(qtbot, stage_browser, tmp_path, monkeypatch, 
     dialog.widget.resize(width, height)
     page = stage_browser(dialog.widget)
     assert page.evaluate("document.querySelector('main').scrollWidth <= innerWidth")
-    assert page.evaluate("document.querySelectorAll('#palette button.color').length") == 10
+    assert page.evaluate("document.querySelectorAll('#palette button.color').length") == 12
+    page.expect("#sound_ready", "el.getAttribute('aria-label')", "Звуковая кнопка — Настроена")
+    page.expect("#voice_effect_active", "el.textContent", "Активен")
+    page.expect("#voice_effect_active + #voice_effect_ready", "el.textContent", "Не активен")
     assert page.evaluate("""(() => {
         const rows = [...document.querySelectorAll('#palette .row')];
         const starts = rows.map(row => row.querySelector('button').getBoundingClientRect().left);
@@ -116,7 +119,8 @@ def test_lighting_save_and_palette(qtbot, stage_browser, tmp_path, monkeypatch, 
     page.expect("#brightness", "el.max", "50")
     page.change("#brightness", 30)
     qtbot.waitUntil(lambda: repository.load().brightness == .3)
-    selector = "#perimeter"
+    selector = "#voice_effect_ready"
+    active_color = controller.lighting_settings().voice_effect_active
     from application.desktop.ui.color_dialog import ColorDialog
     original_run = ColorDialog.run
     def choose(picker):
@@ -126,16 +130,22 @@ def test_lighting_save_and_palette(qtbot, stage_browser, tmp_path, monkeypatch, 
         picker.change("#red", 255, "input")
         picker.click("#cancel")
     choices = iter([choose, cancel])
+    results = []
     def run(dialog):
         in_next_dialog(next(choices))
-        return original_run(dialog)
+        accepted = original_run(dialog)
+        results.append(accepted)
+        return accepted
     monkeypatch.setattr(ColorDialog, "run", run)
     page.click(selector)
-    page.expect("#perimeter", "el.value", "#123ABC")
+    page.expect(selector, "el.value", "#123ABC")
     page.click(selector)
+    qtbot.waitUntil(lambda: len(results) == 2)
+    assert results == [True, False]
     saved = controller.lighting_settings()
     assert saved == repository.load()
-    assert saved.perimeter.to_hex() == "#123ABC"
+    assert saved.voice_effect_ready.to_hex() == "#123ABC"
+    assert saved.voice_effect_active == active_color
     assert saved.brightness == .3
     assert not errors
 

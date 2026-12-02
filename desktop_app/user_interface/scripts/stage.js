@@ -90,11 +90,12 @@ function soundPad(index, mixer) {
   card.querySelector("small").textContent = "Кнопка " + number;
   clear.setAttribute("aria-label", "Очистить назначение кнопки " + number);
   return (sound, playing, effectActive) => {
-    const active = sound.voice_effect ? effectActive : playing;
     card.classList.toggle("empty", !sound.assigned);
-    card.classList.toggle("playing", active);
+    card.classList.toggle("playing", !sound.voice_effect && playing);
+    card.classList.toggle("effect-ready", sound.voice_effect && !effectActive);
+    card.classList.toggle("effect-active", sound.voice_effect && effectActive);
     const indicator = card.querySelector(".playing-label");
-    indicator.hidden = !active;
+    indicator.hidden = !(sound.voice_effect ? effectActive : playing);
     indicator.querySelector(".long-label").textContent = sound.voice_effect ? "Эффект включён" : "Воспроизводится";
     indicator.querySelector(".short-label").textContent = sound.voice_effect ? "Включён" : "Играет";
     play.textContent = sound.name;

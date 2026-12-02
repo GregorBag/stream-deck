@@ -4,6 +4,7 @@
   --panel: #212630;
   --line: #3c444f;
   --accent: #a9e95a;
+  --effect-accent: #ffb040;
   --sub: #b3bbc8;
   color: #f1f3f6;
   background: var(--bg);
@@ -63,6 +64,9 @@ select { width: 100%; padding-inline: 3px; }
 .pad { justify-content: space-between; box-shadow: inset 0 -3px #0003; }
 .pad.empty, .preset.empty { background: transparent; border-style: dashed; }
 .pad.playing, .preset.chosen { background: #283328; border-color: var(--accent); }
+#sounds .pad.effect-ready { border-color: #70491e; }
+#sounds .pad.effect-active { background: #392b1b; border-color: var(--effect-accent); }
+.effect-active .playing-label { color: var(--effect-accent); }
 .preset.chosen { border-left-width: 4px; }
 .sound-name { text-align: left; border: 0; padding: 2px 0; background: transparent; font-size: 16px; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sound-name:enabled::before { content: "▶ "; color: var(--accent); font-size: 11px; }

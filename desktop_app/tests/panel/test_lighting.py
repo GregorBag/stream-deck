@@ -30,6 +30,16 @@ def test_brightness_caps_all_rgb_components():
     assert RgbColor(255, 128, 20).to_rgb(0) == (0, 0, 0)
 
 
+def test_older_lighting_settings_get_the_default_voice_effect_color(tmp_path):
+    path = tmp_path / "lighting.json"
+    path.write_text('{"schema_version": 1, "sound_playing": "#123456"}', encoding="utf-8")
+    settings = LightingSettingsRepository(path).load()
+    assert settings.sound_playing == RgbColor.parse("#123456")
+    assert settings.voice_effect_active == LightingSettings().voice_effect_active
+    assert settings.voice_effect_ready == LightingSettings().voice_effect_ready
+    assert settings.voice_effect_ready != settings.sound_ready
+
+
 def test_settings_persist_separately_and_preserve_corrupt_original(tmp_path):
     path = tmp_path / "lighting.json"
     repository = LightingSettingsRepository(path)

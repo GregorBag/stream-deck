@@ -65,8 +65,13 @@ new QWebChannel(qt.webChannelTransport, ({objects: {panel}}) => {
     strips.forEach(update => update(state));
     pads.forEach(({button, index, name, label}) => {
       const sound = state.sounds[index];
+      const effectActive = state.active_voice_effect === index;
       button.disabled = state.paused || !sound?.assigned;
       button.classList.toggle("empty", !sound?.assigned);
+      button.classList.toggle("effect-ready", Boolean(sound?.voice_effect && !effectActive));
+      button.classList.toggle("effect-active", Boolean(sound?.voice_effect && effectActive));
+      if (sound?.voice_effect) button.setAttribute("aria-pressed", effectActive);
+      else button.removeAttribute("aria-pressed");
       label.textContent = sound ? "Кнопка " + sound.number : "";
       name.textContent = sound?.name || "";
     });

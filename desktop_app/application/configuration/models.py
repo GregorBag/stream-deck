@@ -87,7 +87,7 @@ class MixerChannelConfig:
 
 @dataclass(frozen=True)
 class SoundButtonConfig:
-    """Назначение одной программируемой кнопки."""
+    """Назначение одной звуковой кнопки."""
 
     sound_id: str | None = None
     display_name: str | None = None

@@ -281,10 +281,13 @@ def test_programmable_button_imports_effect_and_toggles_it(
         browser.click(f'{pad} [data-action="import"]')
         play = f'{pad} [data-action="play"]'
         browser.expect(play, "el.textContent", "Робот")
+        browser.expect(pad, "el.classList.contains('effect-ready')", True)
         browser.click(play)
         browser.expect(play, "el.getAttribute('aria-pressed')", "true")
+        browser.expect(pad, "el.classList.contains('effect-active') && !el.classList.contains('playing')", True)
         browser.click(play)
         browser.expect(play, "el.getAttribute('aria-pressed')", "false")
+        browser.expect(pad, "el.classList.contains('effect-ready') && !el.classList.contains('effect-active')", True)
         assert running.audio_routing_service.effect_changes == ["robot", None]
     finally:
         running.close()

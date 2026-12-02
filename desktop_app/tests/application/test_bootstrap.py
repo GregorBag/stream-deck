@@ -246,6 +246,7 @@ class RecordingRoutingService:
         self.on_status = on_status
         self.start_count = 0
         self.close_count = 0
+        self.voice_effect = None
         self.instances.append(self)
 
     def start(self) -> None:
@@ -259,6 +260,9 @@ class RecordingRoutingService:
 
     def cable_device(self):
         return None
+
+    def set_voice_effect(self, effect):
+        self.voice_effect = effect
 
     def report_pipeline_error(self, message: str) -> None:
         return None

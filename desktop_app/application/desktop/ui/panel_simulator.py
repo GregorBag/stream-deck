@@ -13,19 +13,23 @@ class PanelSimulator(WebPanel):
         super().__init__("simulator.html", "panel_simulator", dict(
             channels=[], sounds=[], positions=[0] * 4, pickup=[False] * 4,
             order=list(SOUND_BUTTON_ORDER), paused=False, physical=False,
-            status="", active_slot=None,
+            status="", active_slot=None, active_voice_effect=-1,
         ))
         self._on_event = on_event
 
     def render(self, panel):
         channels = [dict(name=channel_name(c), volume=round(c.volume * 100),
                          kind=c.channel_kind, muted=c.muted) for c in panel.channels]
-        sounds = [dict(name=s.display_name or "", number=SOUND_BUTTON_NUMBERS[i], assigned=s.assigned)
+        sounds = [dict(name=s.display_name or "", number=SOUND_BUTTON_NUMBERS[i],
+                       assigned=s.assigned, voice_effect=s.voice_effect is not None)
                   for i, s in enumerate(panel.sound_buttons)]
         self.update(channels=channels, sounds=sounds)
 
     def set_active_slot(self, slot):
         self.update(active_slot=slot)
+
+    def set_active_voice_effect(self, index: int | None) -> None:
+        self.update(active_voice_effect=index if index is not None else -1)
 
     def set_physical_mode(self, enabled):
         self.update(physical=enabled)

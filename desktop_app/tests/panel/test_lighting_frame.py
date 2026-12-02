@@ -1,7 +1,7 @@
 from dataclasses import replace
 
 from application.configuration.defaults import create_default_stored_configuration
-from application.configuration.models import PresetConfig
+from application.configuration.models import PresetConfig, SoundButtonConfig
 from panel.host.lighting import LightingSettings, RgbColor
 from panel.host.lighting_frame import build_lighting_frame
 
@@ -33,3 +33,30 @@ def test_mute_has_three_configurable_states_and_active_preset_is_highlighted():
     assert frame.buttons[12] == settings.preset_saved.to_rgb(0.5)
     assert frame.buttons[13:15] == ((10, 20, 30),) * 2
     assert frame.buttons[15] == settings.preset_active.to_rgb(0.5)
+
+
+def test_voice_effect_and_sound_states_have_distinct_colors():
+    stored = create_default_stored_configuration()
+    buttons = (
+        SoundButtonConfig(display_name="Эхо", voice_effect="echo"),
+        SoundButtonConfig(sound_id="intro.wav", display_name="Заставка"),
+        SoundButtonConfig(display_name="Робот", voice_effect="robot"),
+        SoundButtonConfig(sound_id="outro.wav", display_name="Финал"),
+        *stored.active.sound_buttons[4:],
+    )
+    stored = replace(stored, active=replace(stored.active, sound_buttons=buttons))
+    settings = LightingSettings(
+        voice_effect_active=RgbColor(255, 96, 32),
+        voice_effect_ready=RgbColor(112, 52, 18),
+    )
+    frame = build_lighting_frame(
+        stored, settings, connected=True, playing_buttons=frozenset({0, 1, 2}),
+        active_voice_effect_index=0,
+    )
+    assert frame.buttons[:5] == (
+        settings.voice_effect_active.to_rgb(0.5),
+        settings.sound_playing.to_rgb(0.5),
+        settings.voice_effect_ready.to_rgb(0.5),
+        settings.sound_ready.to_rgb(0.5),
+        settings.sound_unassigned.to_rgb(0.5),
+    )

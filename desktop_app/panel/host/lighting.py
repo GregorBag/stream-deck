@@ -50,9 +50,11 @@ def _validate_brightness(value: float) -> None:
 
 # Имена соответствуют настройкам, подписи используются в окне приложения.
 COLOR_LABELS = {
-    "sound_ready": "Программируемая кнопка — настроена",
-    "sound_playing": "Программируемая кнопка — воспроизводится",
-    "sound_unassigned": "Программируемая кнопка — не назначена",
+    "sound_ready": "Звуковая кнопка — настроена",
+    "sound_playing": "Звуковая кнопка — воспроизводится",
+    "sound_unassigned": "Звуковая кнопка — не назначена",
+    "voice_effect_active": "Голосовой эффект — активен",
+    "voice_effect_ready": "Голосовой эффект — не активен",
     "mute_active": "Mute — канал активен",
     "mute_muted": "Mute — канал заглушён",
     "mute_unassigned": "Mute — канал не активен",
@@ -76,6 +78,8 @@ class LightingSettings:
     preset_saved: RgbColor = RgbColor(40, 27, 64)
     preset_empty: RgbColor = RgbColor(0, 0, 0)
     perimeter: RgbColor = RgbColor(161, 106, 255)
+    voice_effect_active: RgbColor = RgbColor(255, 176, 64)
+    voice_effect_ready: RgbColor = RgbColor(112, 73, 30)
 
     def __post_init__(self) -> None:
         _validate_brightness(self.brightness)

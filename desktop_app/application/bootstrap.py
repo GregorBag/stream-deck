@@ -236,8 +236,13 @@ def build_application(data_root: Path | None = None) -> RunningApplication:
             replace(current, brightness=brightness / 100),
             connected=True,
             playing_buttons=frozenset(playing_buttons),
+            active_voice_effect_index=controller().active_voice_effect_index if controller_reference else None,
         )
         panel_coordinator.set_lighting(LedUpdate(brightness, frame.perimeter + frame.buttons))
+
+    def update_voice_effect_indicator(index: int | None) -> None:
+        simulator.set_active_voice_effect(index)
+        refresh_panel_lighting()
 
     routing_status_consumers: list[Callable[[AudioRoutingStatus], None]] = []
 
@@ -377,6 +382,7 @@ def build_application(data_root: Path | None = None) -> RunningApplication:
         set_voice_effect=lambda effect: audio_routing_service.set_voice_effect(effect),
         on_configuration_change=refresh_panel_lighting,
         restore_panel_connection=settings_controller.restore_panel_connection,
+        on_voice_effect_change=update_voice_effect_indicator,
     )
     controller_reference.append(app_controller)
     refresh_panel_lighting()

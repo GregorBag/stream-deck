@@ -41,6 +41,7 @@ class AppController:
         set_voice_effect,
         on_configuration_change=None,
         restore_panel_connection=None,
+        on_voice_effect_change=None,
     ):
         self._configuration_service = configuration_service
         self._editor = editor
@@ -57,6 +58,7 @@ class AppController:
         self._active_effect: tuple[int, SoundButtonConfig] | None = None
         self._restore_panel_connection = restore_panel_connection
         self._on_configuration_change = on_configuration_change or (lambda stored: None)
+        self._on_voice_effect_change = on_voice_effect_change or (lambda index: None)
         self._audio_states: dict[int, ChannelAudioUpdate] = {}
         self._audio_revision = 0
         self._faders = tuple(FaderPickup() for _ in range(4))
@@ -333,14 +335,20 @@ class AppController:
         if started:
             self._simulator.set_status(f"Воспроизводится: {sound.display_name}")
 
+    @property
+    def active_voice_effect_index(self) -> int | None:
+        return self._active_effect[0] if self._active_effect is not None else None
+
     def _select_voice_effect(self, selection: tuple[int, SoundButtonConfig] | None) -> None:
         self._active_effect = selection
         self._set_voice_effect(selection[1].voice_effect if selection is not None else None)
-        self._main_window.set_active_voice_effect(selection[0] if selection is not None else None)
+        index = self.active_voice_effect_index
+        self._main_window.set_active_voice_effect(index)
         self._simulator.set_status(
             f"Включён эффект: {selection[1].display_name}" if selection is not None
             else "Эффект голоса выключен"
         )
+        self._on_voice_effect_change(index)
 
     def handle_audio_updates(
         self,

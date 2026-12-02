@@ -258,6 +258,57 @@ def test_playback_callbacks_update_programmable_button_lighting(qtbot, tmp_path,
         running.close()
 
 
+def test_voice_effect_switch_updates_button_lights_and_simulator(qtbot, tmp_path, monkeypatch, stage_browser):
+    from application.configuration.models import SoundButtonConfig
+    from panel.host.lighting import LightingSettings
+
+    running, transports = build_running(qtbot, tmp_path, monkeypatch)
+    try:
+        panel = running.configuration_service.stored_configuration.active
+        assignments = (
+            SoundButtonConfig(display_name="Эхо", voice_effect="echo"),
+            SoundButtonConfig(display_name="Робот", voice_effect="robot"),
+            *panel.sound_buttons[2:],
+        )
+        running.configuration_service.replace_active(replace(panel, sound_buttons=assignments))
+        connect_emulator(qtbot, running, stage_browser)
+        qtbot.waitUntil(lambda: running.panel_coordinator.latest_state is not None)
+        running.main_window.show_page("simulator")
+        simulator = stage_browser(running.simulator.widget)
+
+        def latest_button_colors():
+            frames = [
+                message for data in transports[0].sent
+                for message in StreamDecoder().feed(data).messages
+                if isinstance(message, LedUpdate)
+            ]
+            return frames[-1].colors[8:10] if frames else ()
+
+        settings = LightingSettings()
+        ready = settings.voice_effect_ready.to_rgb(settings.brightness)
+        active = settings.voice_effect_active.to_rgb(settings.brightness)
+        qtbot.waitUntil(lambda: latest_button_colors() == (ready, ready))
+
+        first, second = '.pad[data-index="0"]', '.pad[data-index="1"]'
+        simulator.expect(first, "el.classList.contains('effect-ready') && el.getAttribute('aria-pressed')", "false")
+        simulator.click(first)
+        qtbot.waitUntil(lambda: latest_button_colors() == (active, ready))
+        simulator.expect(first, "el.classList.contains('effect-active') && el.getAttribute('aria-pressed')", "true")
+        assert running.audio_routing_service.voice_effect == "echo"
+
+        simulator.click(second)
+        qtbot.waitUntil(lambda: latest_button_colors() == (ready, active))
+        simulator.expect(first, "el.classList.contains('effect-ready') && !el.classList.contains('effect-active')", True)
+        simulator.expect(second, "el.classList.contains('effect-active')", True)
+
+        simulator.click(second)
+        qtbot.waitUntil(lambda: latest_button_colors() == (ready, ready))
+        simulator.expect(second, "el.classList.contains('effect-ready') && !el.classList.contains('effect-active')", True)
+        assert running.audio_routing_service.voice_effect is None
+    finally:
+        running.close()
+
+
 
 def test_emulated_fader_waits_for_pickup_and_keeps_physical_position_on_preset_change(qtbot, tmp_path, monkeypatch, stage_browser):
     running, _ = build_running(qtbot, tmp_path, monkeypatch)
