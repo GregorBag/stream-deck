@@ -165,9 +165,19 @@ def test_settings_hover_at_bottom_keeps_labels_still(qtbot, stage_browser, tmp_p
     dialog, *_ = make_lighting_dialog(qtbot, tmp_path)
     dialog.widget.resize(880, 515)
     page = stage_browser(dialog.widget)
-    page.evaluate("window.scrollTo(0, document.documentElement.scrollHeight)")
+    assert page.evaluate("""(() => {
+        const page = document.scrollingElement;
+        const content = document.querySelector('main');
+        const currentHeight = page.scrollHeight;
+        const contentHeight = content.getBoundingClientRect().height;
+        content.style.paddingBottom = '16px';
+        const oldHeight = page.scrollHeight;
+        const oldContentHeight = content.getBoundingClientRect().height;
+        content.style.removeProperty('padding-bottom');
+        window.scrollTo(0, page.scrollHeight);
+        return oldHeight > currentHeight && Math.abs(oldContentHeight - contentHeight - 2) < 0.1;
+    })()""")
     page.expect("header", "el.getBoundingClientRect().bottom < 0", True)
-    geometry = """[window.scrollY, ...Array.from(document.querySelectorAll('#palette button, #palette b'),
     page.expect("#autostart", "el.getBoundingClientRect().bottom <= innerHeight", True)
     geometry = """[window.scrollY, ...Array.from(document.querySelectorAll('#palette button, #palette h4'),
         el => { const r = el.getBoundingClientRect(); return [r.x, r.y, r.width, r.height] })]"""

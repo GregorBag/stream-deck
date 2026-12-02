@@ -3,7 +3,8 @@
 input[type=checkbox], .settings input { accent-color:var(--accent); }
 .settings-page { overflow-y:auto; scrollbar-gutter:stable; scrollbar-color:var(--line) var(--bg); }
 .settings { display:block; height:auto; min-height:100vh; }
-.settings main { display:block; padding:0 30px 24px; }
+/* Shorten the scroll range to avoid the final rows of the old WebEngine viewport. */
+.settings main { display:block; padding:0 30px 22px; }
 .settings section { margin:0 0 14px; padding:18px 22px; background:var(--panel); border:1px solid var(--line); border-radius:8px; }
 .settings h2::after { display:none; }
 .settings .row { display:grid; grid-template-columns:190px minmax(0,1fr); align-items:center; gap:14px; }
@@ -54,6 +55,6 @@ input[type=checkbox], .settings input { accent-color:var(--accent); }
 .settings #brightness-lock[aria-pressed="true"] { border-color:var(--accent); }
 .settings #brightness-lock[aria-pressed="true"] circle { fill:currentColor; }
 @media(max-width:1090px) {
- .settings main { padding:0 16px 16px; }
+ .settings main { padding:0 16px 14px; }
  .settings section { padding:14px 16px; }
 }
