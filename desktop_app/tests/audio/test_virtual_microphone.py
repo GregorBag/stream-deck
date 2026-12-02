@@ -378,7 +378,7 @@ def test_relay_switches_effect_without_reopening_stream_and_retries_if_output_is
         assert b"".join(sink.io.writes) == pcm[:-audio_format.bytesPerFrame()]
         sink.io.writes.clear()
 
-        worker.set_voice_effect("telephone")
+        worker.set_voice_effect("radio")
         sink.io.free = 0
         source.io.feed(pcm)
         assert sink.io.writes == []

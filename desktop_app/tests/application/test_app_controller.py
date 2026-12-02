@@ -308,7 +308,7 @@ def test_import_and_clear_sound_update_service_and_both_views(tmp_path: Path) ->
 
 def test_effect_button_toggles_the_microphone_and_replacement_switches_it_off(tmp_path):
     context = ControllerContext(tmp_path)
-    effect = SoundButtonConfig(display_name="Телефон", voice_effect="telephone")
+    effect = SoundButtonConfig(display_name="Рация", voice_effect="radio")
     context.dialogs.effect = effect
     context.controller.import_sound(2)
     assert context.repository.draft.sound_buttons[2] == effect
@@ -332,7 +332,7 @@ def test_effect_button_toggles_the_microphone_and_replacement_switches_it_off(tm
     context.controller.import_sound(2)
 
     assert context.main_window.active_voice_effect is None
-    assert context.effect_changes == ["telephone", None, "telephone", "robot", "telephone", None]
+    assert context.effect_changes == ["radio", None, "radio", "robot", "radio", None]
     assert context.playback.played == []
     assert context.repository.draft.sound_buttons[2].sound_id == "sound-id.wav"
 

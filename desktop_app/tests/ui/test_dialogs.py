@@ -34,7 +34,12 @@ def test_sound_assignment_opens_native_audio_picker(monkeypatch, tmp_path, in_ne
     assert calls == [(None, "Выберите звук", "", "Звуковые файлы (*.mp3 *.wav)")]
 
 
-@pytest.mark.parametrize(("name", "effect"), [("Телефон", "telephone"), ("Робот", "robot")])
+@pytest.mark.parametrize(("name", "effect"), [
+    ("Робот", "robot"),
+    ("Рация", "radio"),
+    ("Монстр", "monster"),
+    ("Эхо", "echo"),
+])
 def test_effect_assignment_opens_native_picker_with_bundled_effect(monkeypatch, in_next_dialog, name, effect):
     from pathlib import Path
 

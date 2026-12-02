@@ -48,7 +48,7 @@ class DialogService:
 
         filename, _ = QFileDialog.getOpenFileName(
             self._parent, "Выберите эффект голоса",
-            str(asset_path("Телефон.json").parent),
+            str(asset_path("Робот.json").parent),
             "Эффекты голоса (*.json)",
         )
         if not filename:

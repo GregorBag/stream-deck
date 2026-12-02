@@ -71,13 +71,29 @@ def test_panel_configuration_round_trip_preserves_all_fields() -> None:
 def test_voice_effect_assignment_round_trips_with_existing_sound_buttons() -> None:
     stored = make_stored_configuration()
     buttons = list(stored.active.sound_buttons)
-    buttons[1] = SoundButtonConfig(display_name="Телефон", voice_effect="telephone")
+    buttons[1] = SoundButtonConfig(display_name="Рация", voice_effect="radio")
     panel = replace(stored.active, sound_buttons=tuple(buttons))
     changed = replace(stored, active=panel)
 
     encoded = encode_stored_configuration(changed)
     assert "voice_effect" not in encoded["active"]["sound_buttons"][0]
     assert decode_stored_configuration(encoded) == changed
+
+
+@pytest.mark.parametrize("effect", ("anime", "chorus", "telephone", "bass_boost"))
+def test_removed_effect_clears_only_its_assignment_when_loading_configuration(effect):
+    stored = make_stored_configuration()
+    encoded = encode_stored_configuration(stored)
+    for panel in (encoded["active"], encoded["baseline"], encoded["presets"][0]["panel"]):
+        panel["sound_buttons"][1] = {
+            "sound_id": None, "display_name": "Удалённый эффект", "voice_effect": effect,
+        }
+
+    decoded = decode_stored_configuration(encoded)
+
+    assert decoded == stored
+    assert encode_stored_configuration(decoded) == encode_stored_configuration(stored)
+    assert decode_panel_configuration(encoded["active"]) == stored.active
 
 
 def test_unassigned_channel_round_trip_keeps_schema_version_three() -> None:

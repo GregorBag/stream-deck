@@ -150,10 +150,15 @@ def _decode_channel(data: object, path: str) -> MixerChannelConfig:
 def _decode_sound_button(data: object, path: str) -> SoundButtonConfig:
     button = _require_mapping(data, path)
     try:
+        sound_id = _required(button, "sound_id", path)
+        display_name = _required(button, "display_name", path)
+        voice_effect = button.get("voice_effect")
+        if sound_id is None and voice_effect in ("anime", "chorus", "telephone", "bass_boost"):
+            return SoundButtonConfig()
         return SoundButtonConfig(
-            sound_id=_required(button, "sound_id", path),
-            display_name=_required(button, "display_name", path),
-            voice_effect=button.get("voice_effect"),
+            sound_id=sound_id,
+            display_name=display_name,
+            voice_effect=voice_effect,
         )
     except ValueError as error:
         raise ValueError(f"{path}: {error}") from error

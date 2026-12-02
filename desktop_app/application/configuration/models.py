@@ -8,7 +8,7 @@ from typing import Literal, get_args
 
 
 ChannelKind = Literal["unassigned", "master", "application", "microphone"]
-VoiceEffect = Literal["telephone", "robot"]
+VoiceEffect = Literal["robot", "radio", "monster", "echo"]
 
 _CHANNEL_KINDS = ("unassigned", "master", "application", "microphone")
 _VOICE_EFFECTS = get_args(VoiceEffect)

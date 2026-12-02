@@ -81,7 +81,7 @@ def test_replacing_sound_twice_keeps_last_source(in_next_dialog):
 
 
 def test_effect_replaces_pending_audio_import(in_next_dialog):
-    effect = SoundButtonConfig(display_name="Телефон", voice_effect="telephone")
+    effect = SoundButtonConfig(display_name="Рация", voice_effect="radio")
     choices = iter((Path("C:/Sounds/intro.wav"), effect))
     results = []
 
