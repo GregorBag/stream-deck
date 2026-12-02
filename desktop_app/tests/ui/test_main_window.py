@@ -184,6 +184,43 @@ def test_main_window_embeds_configuration_and_renders_silently(qtbot, stage_brow
     qtbot.waitUntil(lambda: recorder.calls == [("save_preset",)])
 
 
+def test_card_clicks_activate_once_and_keep_nested_actions_separate(qtbot, stage_browser):
+    recorder = CallbackRecorder()
+    window = MainWindow(recorder.callbacks())
+    qtbot.addWidget(window.widget)
+    stored = make_stored_configuration()
+    window.render(replace(
+        stored, active_preset_slot=2,
+        presets=(stored.presets[0], PresetConfig("Другой", stored.active), None, None),
+    ))
+    window.show()
+    browser = stage_browser(window.configuration_view_.widget)
+    pad = '.pad[data-index="0"]'
+    preset = '.preset[data-index="0"]'
+    assert browser.element(f"{pad} .sound-name", "getComputedStyle(el, '::before').content") == "none"
+
+    for selector, expected in (
+        (f"{pad} small", ("play", 0)),
+        (f"{pad} .sound-name", ("play", 0)),
+        (f"{pad} [data-action=import]", ("sound_import", 0)),
+        (f"{pad} [data-action=clear]", ("sound_clear", 0)),
+        (f"{preset} h3", ("load_preset", 0)),
+        (f"{preset} .summary", ("load_preset", 0)),
+        (f"{preset} [data-action=edit]", ("edit_preset", 0)),
+        (f"{preset} [data-action=load]", ("load_preset", 0)),
+    ):
+        calls = [*recorder.calls, expected]
+        browser.click(selector)
+        qtbot.waitUntil(lambda: recorder.calls == calls)
+
+    calls = [*recorder.calls, ("save_preset",)]
+    browser.click('.pad[data-index="1"] small')
+    browser.click('.preset[data-index="1"] .preset-head small')
+    browser.click('.preset[data-index="2"] .preset-head small')
+    browser.click("#save")
+    qtbot.waitUntil(lambda: recorder.calls == calls)
+
+
 def test_configuration_hides_redundant_status(qtbot, stage_browser):
     window = MainWindow(make_callbacks())
     qtbot.addWidget(window.widget)

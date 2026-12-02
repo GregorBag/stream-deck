@@ -89,6 +89,9 @@ function soundPad(index, mixer) {
   const number = mixer.state.sounds[index].number;
   card.querySelector("small").textContent = "Кнопка " + number;
   clear.setAttribute("aria-label", "Очистить назначение кнопки " + number);
+  card.addEventListener("click", event => {
+    if (!play.disabled && !event.target.closest("button")) play.click();
+  });
   return (sound, playing, effectActive) => {
     card.classList.toggle("empty", !sound.assigned);
     card.classList.toggle("playing", !sound.voice_effect && playing);
@@ -115,8 +118,12 @@ function soundPad(index, mixer) {
 
 function presetCard(index, mixer) {
   const card = makeCard("preset-template", "presets", index, mixer);
+  const load = card.querySelector("[data-action=load]");
   card.querySelector("small").textContent = "ПРЕСЕТ " + (index + 1);
   card.querySelector("[data-action=edit]").setAttribute("aria-label", "Редактировать пресет " + (index + 1));
+  card.addEventListener("click", event => {
+    if (!load.disabled && !card.classList.contains("chosen") && !event.target.closest("button")) load.click();
+  });
   return preset => {
     card.classList.toggle("empty", !preset.assigned);
     card.classList.toggle("chosen", preset.active);

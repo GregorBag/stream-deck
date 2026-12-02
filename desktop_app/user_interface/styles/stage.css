@@ -69,7 +69,7 @@ select { width: 100%; padding-inline: 3px; }
 .effect-active .playing-label { color: var(--effect-accent); }
 .preset.chosen { border-left-width: 4px; }
 .sound-name { text-align: left; border: 0; padding: 2px 0; background: transparent; font-size: 16px; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sound-name:enabled::before { content: "▶ "; color: var(--accent); font-size: 11px; }
+.pad:not(.empty), .preset:not(.empty, .chosen) { cursor: pointer; }
 .playing-label, .active-mark { font-size: 12px; }
 .pad-head { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 3px; }
 .short-label { display: none; }
