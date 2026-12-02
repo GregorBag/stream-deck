@@ -235,7 +235,10 @@ def test_stage_actions_work_again_after_modal_cancellation(qtbot, tmp_path, monk
         for action in ("application", "import", "edit"):
             for _ in range(2):
                 count = len(calls)
-                browser.click(f'[data-index="0"] [data-action="{action}"]')
+                if action == "import":
+                    browser.change('.pad[data-index="0"] .sound-assignment', "sound")
+                else:
+                    browser.click(f'[data-index="0"] [data-action="{action}"]')
                 qtbot.waitUntil(lambda: len(calls) == count + 1)
             assert running.configuration_service.stored_configuration == original
         assert calls == ["cancel"] * 6
@@ -243,9 +246,7 @@ def test_stage_actions_work_again_after_modal_cancellation(qtbot, tmp_path, monk
         running.close()
 
 
-def test_programmable_button_imports_effect_and_toggles_it(
-    qtbot, tmp_path, monkeypatch, stage_browser, in_next_dialog
-):
+def test_programmable_button_imports_effect_and_toggles_it(qtbot, tmp_path, monkeypatch, stage_browser):
     monkeypatch.setattr(bootstrap, "WindowsAudioBackend", FakeAudioBackend)
     monkeypatch.setattr(bootstrap, "QtSoundPlayerFactory", FakeSoundPlayerFactory)
     monkeypatch.setattr(bootstrap, "QtAudioDeviceRegistry", FakeDeviceRegistry)
@@ -258,20 +259,18 @@ def test_programmable_button_imports_effect_and_toggles_it(
     monkeypatch.setattr(QFileDialog, "getOpenFileName", pick)
     running = bootstrap.build_application(tmp_path)
     qtbot.addWidget(running.main_window.widget)
-    choose_assignment = running.dialogs.choose_button_assignment
-
-    def choose_effect():
-        in_next_dialog(lambda page: page.click("#effect"))
-        return choose_assignment()
-
-    monkeypatch.setattr(running.dialogs, "choose_button_assignment", choose_effect)
     try:
         running.controller.start(background=False, draft_available=False)
         browser = stage_browser(running.main_window.configuration_view_.widget)
         pad = '.pad[data-index="0"]'
-        browser.click(f'{pad} [data-action="import"]')
+        assignment = f"{pad} .sound-assignment"
+        browser.expect(assignment, "Array.from(el.querySelectorAll('option:not([hidden])'), option => option.text)", [
+            "Звук из файла", "Эффект голоса",
+        ])
+        browser.change(assignment, "effect")
         play = f'{pad} [data-action="play"]'
         browser.expect(play, "el.textContent", "Робот")
+        browser.expect(assignment, "el.selectedOptions[0].text", "Заменить")
         browser.expect(pad, "el.classList.contains('effect-ready')", True)
         browser.click(play)
         browser.expect(play, "el.getAttribute('aria-pressed')", "true")

@@ -10,6 +10,7 @@ from application.configuration.defaults import (
 )
 from application.configuration.editor import PanelConfigurationEditor
 from application.configuration.models import (
+    ButtonAssignmentKind,
     PanelConfiguration,
     PresetConfig,
     SoundButtonConfig,
@@ -108,8 +109,8 @@ class FakeDialogs:
         self.preset_edit_result: PresetEditResult | None = None
         self.edited_presets: list[PresetConfig] = []
 
-    def choose_button_assignment(self) -> Path | SoundButtonConfig | None:
-        return self.effect or self.sound_path
+    def choose_button_assignment(self, kind: ButtonAssignmentKind) -> Path | SoundButtonConfig | None:
+        return self.effect if kind == "effect" else self.sound_path
 
     def choose_application_file(self) -> Path | None:
         return self.application_path
@@ -273,7 +274,7 @@ def test_import_and_clear_sound_update_service_and_both_views(tmp_path: Path) ->
     source.write_bytes(b"audio")
     context.dialogs.sound_path = source
 
-    context.controller.import_sound(2)
+    context.controller.import_sound(2, "sound")
 
     imported = context.service.stored_configuration.active.sound_buttons[2]
     assert imported.sound_id == "sound-id.mp3"
@@ -291,10 +292,10 @@ def test_effect_button_toggles_the_microphone_and_replacement_switches_it_off(tm
     context = ControllerContext(tmp_path)
     effect = SoundButtonConfig(display_name="Рация", voice_effect="radio")
     context.dialogs.effect = effect
-    context.controller.import_sound(2)
+    context.controller.import_sound(2, "effect")
     assert context.repository.draft.sound_buttons[2] == effect
     context.dialogs.effect = SoundButtonConfig(display_name="Робот", voice_effect="robot")
-    context.controller.import_sound(3)
+    context.controller.import_sound(3, "effect")
 
     context.controller.handle_panel_event(SoundPressed(2))
     assert context.main_window.active_voice_effect == 2
@@ -306,11 +307,11 @@ def test_effect_button_toggles_the_microphone_and_replacement_switches_it_off(tm
     context.controller.handle_panel_event(SoundPressed(2))
 
     context.dialogs.effect = None
-    context.controller.import_sound(2)
+    context.controller.import_sound(2, "effect")
     assert context.main_window.active_voice_effect == 2
     context.dialogs.sound_path = tmp_path / "intro.wav"
     context.dialogs.sound_path.write_bytes(b"audio")
-    context.controller.import_sound(2)
+    context.controller.import_sound(2, "sound")
 
     assert context.main_window.active_voice_effect is None
     assert context.effect_changes == ["radio", None, "radio", "robot", "radio", None]
@@ -452,7 +453,7 @@ def test_failed_sound_import_reports_error_and_keeps_state(tmp_path: Path) -> No
     context.dialogs.sound_path = unsupported
     original = context.service.stored_configuration
 
-    context.controller.import_sound(0)
+    context.controller.import_sound(0, "sound")
 
     assert context.service.stored_configuration == original
     assert context.dialogs.errors == [
@@ -685,7 +686,7 @@ def test_press_sound_resolves_library_copy_and_starts_playback(
     source = tmp_path / "intro.wav"
     source.write_bytes(b"wave")
     context.dialogs.sound_path = source
-    context.controller.import_sound(0)
+    context.controller.import_sound(0, "sound")
 
     context.controller.press_sound(0)
 
@@ -707,7 +708,7 @@ def test_press_sound_handles_empty_button_missing_file_and_player_error(
     source = tmp_path / "intro.mp3"
     source.write_bytes(b"mp3")
     context.dialogs.sound_path = source
-    context.controller.import_sound(0)
+    context.controller.import_sound(0, "sound")
     sound = context.service.stored_configuration.active.sound_buttons[0]
     imported_path = context.sound_library.resolve(sound.sound_id or "")
     assert imported_path is not None
@@ -718,7 +719,7 @@ def test_press_sound_handles_empty_button_missing_file_and_player_error(
 
     source.write_bytes(b"mp3")
     context.dialogs.sound_path = source
-    context.controller.import_sound(0)
+    context.controller.import_sound(0, "sound")
     context.playback.play_error = RuntimeError("декодер недоступен")
     context.controller.press_sound(0)
     assert "Ошибка воспроизведения звуковой кнопки" in caplog.text

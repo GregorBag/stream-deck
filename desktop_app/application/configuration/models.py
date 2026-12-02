@@ -9,6 +9,7 @@ from typing import Literal, get_args
 
 ChannelKind = Literal["unassigned", "master", "application", "microphone"]
 VoiceEffect = Literal["robot", "radio", "monster", "echo"]
+ButtonAssignmentKind = Literal["sound", "effect"]
 
 _CHANNEL_KINDS = ("unassigned", "master", "application", "microphone")
 _VOICE_EFFECTS = get_args(VoiceEffect)

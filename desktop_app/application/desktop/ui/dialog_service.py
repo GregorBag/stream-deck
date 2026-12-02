@@ -7,7 +7,9 @@ from typing import Literal, cast
 
 from PySide6.QtWidgets import QApplication, QFileDialog, QWidget
 
-from application.configuration.models import PresetConfig, SoundButtonConfig, StoredConfiguration, VoiceEffect
+from application.configuration.models import (
+    ButtonAssignmentKind, PresetConfig, SoundButtonConfig, StoredConfiguration, VoiceEffect,
+)
 from application.desktop.application_catalog import ApplicationCatalog
 from application.desktop.ui.application_picker import ApplicationPicker
 from application.desktop.ui.preset_dialog import PresetDialog
@@ -33,18 +35,9 @@ class DialogService:
         )
         return Path(filename) if filename else None
 
-    def choose_button_assignment(self) -> Path | SoundButtonConfig | None:
-        choice = prompt(
-            self._parent,
-            "Назначение кнопки",
-            "Что будет делать кнопка?",
-            [("cancel", "Отмена"), ("sound", "Звук из файла"), ("effect", "Эффект голоса")],
-            focus="sound",
-        )
-        if choice == "sound":
+    def choose_button_assignment(self, kind: ButtonAssignmentKind) -> Path | SoundButtonConfig | None:
+        if kind == "sound":
             return self.choose_sound_file()
-        if choice != "effect":
-            return None
 
         filename, _ = QFileDialog.getOpenFileName(
             self._parent, "Выберите эффект голоса",

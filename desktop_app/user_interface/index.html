@@ -47,7 +47,14 @@
     <article class="pad">
       <div class="pad-head"><small></small><span class="playing-label" hidden><span class="long-label">Воспроизводится</span><span class="short-label">Играет</span></span></div>
       <button class="sound-name" data-action="play"></button>
-      <div class="actions"><button data-action="import"></button><button data-action="clear">×</button></div>
+      <div class="actions">
+        <select class="sound-assignment">
+          <option value="" disabled selected hidden>Добавить</option>
+          <option value="sound">Звук из файла</option>
+          <option value="effect">Эффект голоса</option>
+        </select>
+        <button data-action="clear">×</button>
+      </div>
     </article>
   </template>
   <template id="preset-template">

@@ -113,11 +113,24 @@ new QWebChannel(qt.webChannelTransport, ({objects: {panel}}) => {
     const sounds = Array.from({length:8}, (_, index) => {
       const el = card("edit-sounds"), title = document.createElement("b");
       const clear = button("Очистить", () => send("clear",{index}), "clear-" + index);
-      const choose = button("Добавить", () => send("import",{index}), "import-" + index);
+      const choose = document.createElement("select");
+      choose.id = "import-" + index;
+      const placeholder = new Option("Добавить", "", true, true);
+      placeholder.disabled = true;
+      placeholder.hidden = true;
+      choose.add(placeholder);
+      choose.add(new Option("Звук из файла", "sound"));
+      choose.add(new Option("Эффект голоса", "effect"));
+      choose.onchange = () => {
+        const kind = choose.value;
+        choose.value = "";
+        if (kind) send("import", {index, kind});
+      };
       el.append(title, choose, clear);
       return sound => {
         title.textContent = (index + 1) + " · " + (sound || "Пусто");
-        choose.textContent = sound ? "Заменить" : "Добавить";
+        placeholder.text = sound ? "Заменить" : "Добавить";
+        choose.setAttribute("aria-label", placeholder.text + " назначение кнопки " + (index + 1));
         clear.disabled = !sound;
       };
     });

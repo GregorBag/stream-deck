@@ -54,6 +54,11 @@ class MixerBridge(QObject):
         if 0 <= index < 4 and kind in ("unassigned", "master", "application", "microphone"):
             QTimer.singleShot(0, self, lambda: self._callbacks.channel_kind_changed(index, kind))
 
+    @Slot(int, str)
+    def import_sound(self, index, kind):
+        if 0 <= index < len(self._state["sounds"]) and kind in ("sound", "effect"):
+            QTimer.singleShot(0, self, lambda: self._callbacks.sound_import_requested(index, kind))
+
     @Slot(str, int)
     def activate(self, action, index):
         # Native dialogs may run a nested event loop. Release the WebChannel call first.
@@ -61,11 +66,10 @@ class MixerBridge(QObject):
         if action == "save":
             QTimer.singleShot(0, self, callbacks.save_preset_requested)
             return
-        if action in ("play", "import", "clear") and 0 <= index < 8:
-            if action != "import" and not self._state["sounds"][index]["assigned"]:
+        if action in ("play", "clear") and 0 <= index < 8:
+            if not self._state["sounds"][index]["assigned"]:
                 return
-            callback = {"play": callbacks.sound_requested, "import": callbacks.sound_import_requested,
-                        "clear": callbacks.sound_clear_requested}[action]
+            callback = callbacks.sound_requested if action == "play" else callbacks.sound_clear_requested
         elif action in ("load", "edit") and 0 <= index < 4 and self._state["presets"][index]["assigned"]:
             callback = callbacks.load_preset_requested if action == "load" else callbacks.edit_preset_requested
         elif action in ("mute", "application") and 0 <= index < 4:

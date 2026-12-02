@@ -171,7 +171,7 @@ def build_application(data_root: Path | None = None) -> RunningApplication:
                 volume,
             ),
             mute_toggled=lambda index: controller().toggle_mute(index),
-            sound_import_requested=lambda index: controller().import_sound(index),
+            sound_import_requested=lambda index, kind: controller().import_sound(index, kind),
             sound_requested=lambda index: controller().press_sound(index),
             sound_clear_requested=lambda index: controller().clear_sound(index),
             save_preset_requested=lambda: controller().save_active_to_preset(),

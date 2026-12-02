@@ -17,7 +17,7 @@ from PySide6.QtWidgets import (
 )
 
 from application.audio.models import ChannelAudioUpdate
-from application.configuration.models import ChannelKind, StoredConfiguration
+from application.configuration.models import ButtonAssignmentKind, ChannelKind, StoredConfiguration
 from application.desktop.stage_view import StageView
 from application.desktop.ui.brand_header import create_brand_header
 from application.desktop.ui.theme import apply_theme, make_icon
@@ -31,7 +31,7 @@ class MainWindowCallbacks:
     application_requested: Callable[[int], None]
     volume_changed: Callable[[int, float], None]
     mute_toggled: Callable[[int], None]
-    sound_import_requested: Callable[[int], None]
+    sound_import_requested: Callable[[int, ButtonAssignmentKind], None]
     sound_clear_requested: Callable[[int], None]
     save_preset_requested: Callable[[], None]
     load_preset_requested: Callable[[int], None]

@@ -20,7 +20,7 @@ def stored_with_first_preset() -> StoredConfiguration:
     )
 
 
-def test_sound_assignment_opens_native_audio_picker(monkeypatch, tmp_path, in_next_dialog):
+def test_sound_assignment_opens_native_audio_picker(monkeypatch, tmp_path, qapp):
     sound = tmp_path / "track.WAV"
     calls = []
 
@@ -29,8 +29,7 @@ def test_sound_assignment_opens_native_audio_picker(monkeypatch, tmp_path, in_ne
         return str(sound), ""
 
     monkeypatch.setattr(QFileDialog, "getOpenFileName", pick)
-    in_next_dialog(lambda page: page.click("#sound"))
-    assert DialogService().choose_button_assignment() == sound
+    assert DialogService().choose_button_assignment("sound") == sound
     assert calls == [(None, "Выберите звук", "", "Звуковые файлы (*.mp3 *.wav)")]
 
 
@@ -40,7 +39,7 @@ def test_sound_assignment_opens_native_audio_picker(monkeypatch, tmp_path, in_ne
     ("Монстр", "monster"),
     ("Эхо", "echo"),
 ])
-def test_effect_assignment_opens_native_picker_with_bundled_effect(monkeypatch, in_next_dialog, name, effect):
+def test_effect_assignment_opens_native_picker_with_bundled_effect(monkeypatch, qapp, name, effect):
     from pathlib import Path
 
     def pick(parent, caption, directory, file_filter):
@@ -48,14 +47,13 @@ def test_effect_assignment_opens_native_picker_with_bundled_effect(monkeypatch, 
         return str(Path(directory) / f"{name}.json"), ""
 
     monkeypatch.setattr(QFileDialog, "getOpenFileName", pick)
-    in_next_dialog(lambda page: page.click("#effect"))
-    assert DialogService().choose_button_assignment() == SoundButtonConfig(
+    assert DialogService().choose_button_assignment("effect") == SoundButtonConfig(
         display_name=name, voice_effect=effect
     )
 
 
-@pytest.mark.parametrize("choice", ["cancel", "sound", "effect"])
-def test_cancelled_assignment_returns_none(monkeypatch, in_next_dialog, choice):
+@pytest.mark.parametrize("kind", ["sound", "effect"])
+def test_cancelled_assignment_returns_none(monkeypatch, qapp, kind):
     calls = []
 
     def cancel(*args):
@@ -63,9 +61,8 @@ def test_cancelled_assignment_returns_none(monkeypatch, in_next_dialog, choice):
         return "", ""
 
     monkeypatch.setattr(QFileDialog, "getOpenFileName", cancel)
-    in_next_dialog(lambda page: page.click(f"#{choice}"))
-    assert DialogService().choose_button_assignment() is None
-    assert len(calls) == (0 if choice == "cancel" else 1)
+    assert DialogService().choose_button_assignment(kind) is None
+    assert len(calls) == 1
 
 
 def test_preset_dialog_returns_zero_based_slot_and_trimmed_name(in_next_dialog):

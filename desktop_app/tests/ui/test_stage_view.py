@@ -42,8 +42,12 @@ def test_all_stage_controls_dispatch_their_own_slot(qtbot, stage_browser):
             browser.click(f'.preset[data-index="{index}"] [data-action={action}]')
             expect_call(action + "_preset", index)
     for index in (6, 1, 4, 3, 2, 5, 0, 7):
-        for action, callback in (("import", "sound_import"), ("play", "play"), ("clear", "sound_clear")):
-            browser.click(f'.pad[data-index="{index}"] [data-action={action}]')
+        pad = f'.pad[data-index="{index}"]'
+        browser.change(pad + " .sound-assignment", "sound")
+        expect_call("sound_import", index, "sound")
+        browser.expect(pad + " .sound-assignment", "el.value", "")
+        for action, callback in (("play", "play"), ("clear", "sound_clear")):
+            browser.click(f'{pad} [data-action={action}]')
             expect_call(callback, index)
     browser.click('.strip[data-index="2"] [data-action=application]')
     expect_call("application", 2)
@@ -61,7 +65,7 @@ def test_stage_layout_and_external_state(qtbot, stage_browser):
     view.render(stored)
     view.widget.show()
     browser = stage_browser(view.widget)
-    for width, height in ((1280, 845), (880, 515)):
+    for width, height in ((1920, 1080), (1280, 845), (880, 515)):
         view.widget.resize(width, height)
         qtbot.waitUntil(lambda: browser.evaluate("innerWidth") == width)
         assert browser.evaluate("document.documentElement.scrollWidth <= innerWidth")
@@ -69,6 +73,17 @@ def test_stage_layout_and_external_state(qtbot, stage_browser):
         assert browser.evaluate("document.querySelectorAll('.strip input').length") == 4
         assert browser.evaluate("document.querySelectorAll('.preset').length") == 4
         assert browser.evaluate("document.querySelector('[title]') === null")
+        for index in (0, 1):
+            assert browser.element(f'.pad[data-index="{index}"] .sound-assignment', """{
+                const style = getComputedStyle(el);
+                const context = document.createElement('canvas').getContext('2d');
+                context.font = style.font;
+                const text = context.measureText(el.selectedOptions[0].text).width;
+                const padding = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
+                const arrowSpace = el.clientWidth - text - padding;
+                const clearGap = el.nextElementSibling.getBoundingClientRect().left - el.getBoundingClientRect().right;
+                return arrowSpace >= 18 && arrowSpace <= 30 && clearGap <= 4;
+            }""")
         assert browser.element(".scale", """{
             const ends = Array.from(el.children, label => {
                 const range = document.createRange();

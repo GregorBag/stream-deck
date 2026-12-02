@@ -6,6 +6,7 @@ from pathlib import Path
 
 from application.audio.models import AudioTarget, ChannelAudioUpdate
 from application.configuration.models import (
+    ButtonAssignmentKind,
     ChannelKind,
     MixerChannelConfig,
     PresetConfig,
@@ -156,8 +157,8 @@ class AppController:
                 channel_index,
             )
 
-    def import_sound(self, button_index: int) -> None:
-        selection = self._dialogs.choose_button_assignment()
+    def import_sound(self, button_index: int, kind: ButtonAssignmentKind) -> None:
+        selection = self._dialogs.choose_button_assignment(kind)
         if selection is None:
             return
 

@@ -86,11 +86,17 @@ function soundPad(index, mixer) {
   const card = makeCard("sound-template", "sounds", index, mixer);
   const play = card.querySelector("[data-action=play]");
   const clear = card.querySelector("[data-action=clear]");
+  const assignment = card.querySelector(".sound-assignment");
   const number = mixer.state.sounds[index].number;
   card.querySelector("small").textContent = "Кнопка " + number;
   clear.setAttribute("aria-label", "Очистить назначение кнопки " + number);
   card.addEventListener("click", event => {
-    if (!play.disabled && !event.target.closest("button")) play.click();
+    if (!play.disabled && !event.target.closest("button, select")) play.click();
+  });
+  assignment.addEventListener("change", () => {
+    const kind = assignment.value;
+    assignment.value = "";
+    if (kind) mixer.import_sound(index, kind);
   });
   return (sound, playing, effectActive) => {
     card.classList.toggle("empty", !sound.assigned);
@@ -110,9 +116,9 @@ function soundPad(index, mixer) {
       play.removeAttribute("aria-pressed");
     }
     play.disabled = clear.disabled = !sound.assigned;
-    const replace = card.querySelector("[data-action=import]");
-    replace.textContent = sound.assigned ? "Заменить" : "Добавить";
-    replace.setAttribute("aria-label", replace.textContent + " назначение кнопки " + number);
+    const label = sound.assigned ? "Заменить" : "Добавить";
+    assignment.options[0].text = label;
+    assignment.setAttribute("aria-label", label + " назначение кнопки " + number);
   };
 }
 

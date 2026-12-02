@@ -50,7 +50,7 @@ def make_callbacks() -> MainWindowCallbacks:
         application_requested=one_argument,
         volume_changed=two_arguments,
         mute_toggled=one_argument,
-        sound_import_requested=one_argument,
+        sound_import_requested=two_arguments,
         sound_clear_requested=one_argument,
         save_preset_requested=no_arguments,
         load_preset_requested=one_argument,
@@ -75,8 +75,8 @@ class CallbackRecorder:
                 ("volume", index, volume)
             ),
             mute_toggled=lambda index: self.calls.append(("mute", index)),
-            sound_import_requested=lambda index: self.calls.append(
-                ("sound_import", index)
+            sound_import_requested=lambda index, kind: self.calls.append(
+                ("sound_import", index, kind)
             ),
             sound_clear_requested=lambda index: self.calls.append(
                 ("sound_clear", index)
@@ -201,7 +201,6 @@ def test_card_clicks_activate_once_and_keep_nested_actions_separate(qtbot, stage
     for selector, expected in (
         (f"{pad} small", ("play", 0)),
         (f"{pad} .sound-name", ("play", 0)),
-        (f"{pad} [data-action=import]", ("sound_import", 0)),
         (f"{pad} [data-action=clear]", ("sound_clear", 0)),
         (f"{preset} h3", ("load_preset", 0)),
         (f"{preset} .summary", ("load_preset", 0)),
@@ -212,7 +211,9 @@ def test_card_clicks_activate_once_and_keep_nested_actions_separate(qtbot, stage
         browser.click(selector)
         qtbot.waitUntil(lambda: recorder.calls == calls)
 
-    calls = [*recorder.calls, ("save_preset",)]
+    calls = [*recorder.calls, ("sound_import", 0, "effect"), ("save_preset",)]
+    browser.element(f"{pad} .sound-assignment", "el.click()")
+    browser.change(f"{pad} .sound-assignment", "effect")
     browser.click('.pad[data-index="1"] small')
     browser.click('.preset[data-index="1"] .preset-head small')
     browser.click('.preset[data-index="2"] .preset-head small')

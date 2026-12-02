@@ -8,7 +8,7 @@ from PySide6.QtWidgets import QWidget
 
 from application.configuration.editor import PanelConfigurationEditor
 from application.configuration.models import (
-    ChannelKind, MixerChannelConfig, PanelConfiguration, PresetConfig,
+    ButtonAssignmentKind, ChannelKind, MixerChannelConfig, PanelConfiguration, PresetConfig,
     SoundButtonConfig,
 )
 from application.desktop.ui.stage_dialog import StageDialog
@@ -25,7 +25,7 @@ class PresetEditDialog(StageDialog):
     def __init__(
         self,
         choose_application: Callable[[], Path | None],
-        choose_assignment: Callable[[], Path | SoundButtonConfig | None],
+        choose_assignment: Callable[[ButtonAssignmentKind], Path | SoundButtonConfig | None],
         show_error: Callable[[str, str], None],
         parent: QWidget | None = None,
     ) -> None:
@@ -77,7 +77,9 @@ class PresetEditDialog(StageDialog):
         elif action == "mute":
             self._toggle_mute(data["index"])
         elif action == "import":
-            self._import_sound(data["index"])
+            index, kind = data["index"], data["kind"]
+            if 0 <= index < len(self._sound_sources) and kind in ("sound", "effect"):
+                self._import_sound(index, kind)
         elif action == "clear":
             self._clear_sound(data["index"])
         else:
@@ -132,9 +134,9 @@ class PresetEditDialog(StageDialog):
         self._panel = PanelConfigurationEditor.toggle_mute(self._panel, index)
         self._render()
 
-    def _import_sound(self, index: int) -> None:
+    def _import_sound(self, index: int, kind: ButtonAssignmentKind) -> None:
         assert self._panel is not None
-        selection = self._choose_assignment()
+        selection = self._choose_assignment(kind)
         if selection is None:
             return
         if isinstance(selection, SoundButtonConfig):
