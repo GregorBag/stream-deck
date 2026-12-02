@@ -34,6 +34,7 @@ class SettingsDialog(WebPanel):
         self._controller = controller
         self._show_error = show_error
         self._brightness_unlocked = False
+        self._selected_panel_port = ""
 
     def open(self):
         self.refresh()
@@ -60,6 +61,7 @@ class SettingsDialog(WebPanel):
             changes["lighting"] = self._lighting_state()
         self.update(**changes)
         if self.state["has_panel"]:
+            self.set_panel_connection_status(self._controller.panel_status())
             self.refresh_panel_ports(preserve_selection=False)
             self._controller.refresh_panel_ports()
 
@@ -72,9 +74,14 @@ class SettingsDialog(WebPanel):
         if value and not any(option["value"] == value for option in options):
             options.append(dict(value=value, text=f"Недоступен — {value}"))
         self.update(ports=options, port=value)
-        self.set_panel_connection_status(self._controller.panel_status())
 
     def set_panel_connection_status(self, status):
+        selected = self._controller.selected_panel_port() or ""
+        if selected != self._selected_panel_port:
+            preserve_selection = self.state["port"] != self._selected_panel_port
+            self._selected_panel_port = selected
+            if not preserve_selection:
+                self.refresh_panel_ports(preserve_selection=False)
         self.update(connection=status.message, disconnect=status.port_name is not None)
 
     def set_virtual_microphone_status(self, state):

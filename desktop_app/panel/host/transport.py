@@ -23,11 +23,16 @@ def monotonic_ms() -> int:
 class PanelPort:
     name: str
     description: str
+    usb_id: tuple[int, int] = (0, 0)
 
 
 def available_ports() -> tuple[PanelPort, ...]:
     ports = tuple(sorted(
-        (PanelPort(info.portName(), info.description() or info.portName()) for info in QSerialPortInfo.availablePorts()),
+        (
+            PanelPort(info.portName(), info.description() or info.portName(),
+                      (info.vendorIdentifier(), info.productIdentifier()))
+            for info in QSerialPortInfo.availablePorts()
+        ),
         key=lambda port: port.name,
     ))
     return (PanelPort(EMULATOR_PORT, "Имитатор платы"), *ports)

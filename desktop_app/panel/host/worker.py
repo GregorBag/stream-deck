@@ -9,10 +9,11 @@ from panel.host.connection import ConnectionUpdate, PanelConnection, PanelConnec
 from panel.host.events import PanelEvent
 from panel.host.protocol import LedUpdate, PanelState
 from panel.host.session import PanelSample, SessionResult
-from panel.host.transport import PanelPort, PanelTransport, available_ports, create_transport, monotonic_ms
+from panel.host.transport import EMULATOR_PORT, PanelPort, PanelTransport, available_ports, create_transport, monotonic_ms
 
 
 _LOGGER = logging.getLogger(__name__)
+_CH340_USB_ID = (0x1A86, 0x7523)
 
 
 class _PanelWorker(QObject):
@@ -22,7 +23,7 @@ class _PanelWorker(QObject):
 
     def __init__(self, factory, port_provider, clock, poll_interval_ms):
         super().__init__()
-        self._connection = PanelConnection(factory)
+        self._connection = PanelConnection(factory, resolve_port=self._resolve_port)
         self._port_provider = port_provider
         self._clock = clock
         self._poll_interval_ms = poll_interval_ms
@@ -56,15 +57,23 @@ class _PanelWorker(QObject):
 
     @Slot()
     def refresh_ports(self) -> None:
+        self._next_scan_ms = self._clock() + 1000
         try:
             ports = self._port_provider()
         except OSError as error:
             _LOGGER.warning("Не удалось обновить список портов: %s", error)
+            self._last_ports = None
             return
-        self._next_scan_ms = self._clock() + 1000
         if ports != self._last_ports:
             self._last_ports = ports
             self.ports_changed.emit(ports)
+
+    def _resolve_port(self, name: str) -> str:
+        ports = self._last_ports or ()
+        if name == EMULATOR_PORT or any(port.name == name for port in ports):
+            return name
+        candidates = [port.name for port in ports if port.usb_id == _CH340_USB_ID]
+        return candidates[0] if len(candidates) == 1 else name
 
     @Slot(object, int)
     def select_port(self, name: str | None, revision: int) -> None:
@@ -235,7 +244,9 @@ class PanelCoordinator(QObject):
     def _deliver_status(self, status: PanelConnectionStatus, revision: int) -> None:
         if not self._closed and revision == self._revision:
             self._status = status
-            if status.code != "connected":
+            if status.code == "connected":
+                self._port_name = status.port_name
+            else:
                 self._latest_state = None
             self._on_status(status)
 

@@ -28,8 +28,14 @@ class ConnectionUpdate:
 
 
 class PanelConnection:
-    def __init__(self, factory: Callable[[str], PanelTransport] = create_transport):
+    def __init__(
+        self,
+        factory: Callable[[str], PanelTransport] = create_transport,
+        *,
+        resolve_port: Callable[[str], str] | None = None,
+    ):
         self._factory = factory
+        self._resolve_port = resolve_port
         self._transport: PanelTransport | None = None
         self._session = PanelSession(self._write)
         self._port_name: str | None = None
@@ -59,10 +65,12 @@ class PanelConnection:
             finally:
                 self._transport = None
 
-    def _failed(self, now_ms: int, message: str) -> ConnectionUpdate:
+    def _failed(self, now_ms: int, message: str, port_name: str | None = None) -> ConnectionUpdate:
         self._close_transport()
         self._next_attempt_ms = now_ms + RECONNECT_INTERVAL_MS
-        self._status = PanelConnectionStatus("reconnecting", self._port_name, f"{message}. Повторное подключение…")
+        self._status = PanelConnectionStatus(
+            "reconnecting", port_name or self._status.port_name, f"{message.rstrip('.')}. Повторное подключение…",
+        )
         return ConnectionUpdate(self._status, SessionResult(errors=(message,)))
 
     def select_port(self, port_name: str | None, now_ms: int) -> ConnectionUpdate:
@@ -94,12 +102,13 @@ class PanelConnection:
         if self._transport is None:
             if now_ms < self._next_attempt_ms:
                 return ConnectionUpdate(self._status)
+            port_name = self._resolve_port(self._port_name) if self._resolve_port else self._port_name
             try:
-                self._transport = self._factory(self._port_name)
+                self._transport = self._factory(port_name)
             except OSError as error:
-                return self._failed(now_ms, str(error) or type(error).__name__)
+                return self._failed(now_ms, str(error) or type(error).__name__, port_name)
             self._ready_at_ms = now_ms + self._transport.settle_ms
-            self._status = PanelConnectionStatus("connecting", self._port_name, "Подключение к панели…")
+            self._status = PanelConnectionStatus("connecting", port_name, "Подключение к панели…")
         try:
             data = self._transport.read()
             if not self._session_started:
@@ -119,6 +128,7 @@ class PanelConnection:
         except OSError as error:
             return self._failed(now_ms, str(error) or type(error).__name__)
         if self._session.status == "connected":
+            self._port_name = self._status.port_name
             self._status = PanelConnectionStatus("connected", self._port_name, "Панель подключена")
         return ConnectionUpdate(self._status, SessionResult(result.samples, result.errors + tick.errors))
 

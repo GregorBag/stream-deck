@@ -336,7 +336,11 @@ def build_application(data_root: Path | None = None) -> RunningApplication:
         dialogs.show_error,
         main_window.widget,
     )
-    panel_status_consumers.extend((main_window.set_panel_connection_status, settings_dialog.set_panel_connection_status))
+    panel_status_consumers.extend((
+        settings_controller.handle_panel_connection_status,
+        main_window.set_panel_connection_status,
+        settings_dialog.set_panel_connection_status,
+    ))
     panel_coordinator.on_ports_changed = settings_dialog.refresh_panel_ports
     main_window.add_panel_pages(
         simulator.widget,

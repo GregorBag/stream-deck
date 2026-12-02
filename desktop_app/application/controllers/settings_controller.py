@@ -2,6 +2,7 @@
 
 from collections.abc import Callable
 from dataclasses import replace
+import logging
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -16,6 +17,9 @@ from panel.host.connection import PanelConnectionStatus
 if TYPE_CHECKING:
     from panel.host.worker import PanelCoordinator
     from panel.host.transport import PanelPort
+
+
+_LOGGER = logging.getLogger(__name__)
 
 
 class SettingsController:
@@ -81,14 +85,28 @@ class SettingsController:
                 raise ValueError("Требуется имя порта или None")
             if self._panel_settings_path is not None:
                 settings = QSettings(str(self._panel_settings_path), QSettings.IniFormat)
-                if name is None:
-                    settings.remove("port")
-                else:
-                    settings.setValue("port", name)
-                settings.sync()
-                if settings.status() != QSettings.NoError:
-                    raise OSError("Не удалось сохранить выбор порта панели")
+                self._save_panel_port(settings, name)
             self._panel_coordinator.select_port(name)
+
+    @staticmethod
+    def _save_panel_port(settings: QSettings, name: str | None) -> None:
+        if name is None:
+            settings.remove("port")
+        else:
+            settings.setValue("port", name)
+        settings.sync()
+        if settings.status() != QSettings.NoError:
+            raise OSError("Не удалось сохранить выбор порта панели")
+
+    def handle_panel_connection_status(self, status: PanelConnectionStatus) -> None:
+        if status.code != "connected" or self._panel_settings_path is None:
+            return
+        settings = QSettings(str(self._panel_settings_path), QSettings.IniFormat)
+        if settings.value("port") != status.port_name:
+            try:
+                self._save_panel_port(settings, status.port_name)
+            except OSError as error:
+                _LOGGER.warning("%s", error)
 
     def restore_panel_connection(self) -> None:
         if self._panel_coordinator is None or self._panel_settings_path is None:

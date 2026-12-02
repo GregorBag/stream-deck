@@ -1,6 +1,7 @@
 from dataclasses import replace
 from types import SimpleNamespace
 
+from PySide6.QtCore import QSettings
 from PySide6.QtWidgets import QLabel
 
 import application.bootstrap as bootstrap
@@ -81,6 +82,42 @@ def test_restart_reconnects_to_saved_port_until_manually_disconnected(qtbot, tmp
     running = start()
     try:
         assert running.panel_coordinator.selected_port is None
+    finally:
+        running.close()
+
+
+def test_restart_recovers_renumbered_ch340_and_saves_port_after_handshake(qtbot, tmp_path, monkeypatch):
+    settings = QSettings(str(tmp_path / "panel.ini"), QSettings.IniFormat)
+    settings.setValue("port", "COM3")
+    settings.sync()
+    ch340 = (0x1A86, 0x7523)
+    ports = [PanelPort("COM5", "USB-SERIAL CH340", ch340),
+             PanelPort("COM6", "USB-SERIAL CH340", ch340),
+             PanelPort("COM9", "Other serial device")]
+    attempted = []
+
+    def open_port(name):
+        attempted.append(name)
+        if name == "COM3":
+            raise OSError("Порт недоступен")
+
+    running, _ = build_running(
+        qtbot, tmp_path, monkeypatch, port_provider=lambda: tuple(ports), before_open=open_port,
+    )
+    try:
+        qtbot.waitUntil(lambda: running.panel_coordinator.status.code == "reconnecting")
+        assert attempted == ["COM3"]
+        assert settings.value("port") == "COM3"
+        assert running.settings_dialog.state["port"] == "COM3"
+
+        ports.pop(1)
+        qtbot.waitUntil(lambda: running.panel_coordinator.status.code == "connected", timeout=3500)
+        assert attempted[-1] == "COM5"
+        assert set(attempted) == {"COM3", "COM5"}
+        assert running.panel_coordinator.selected_port == "COM5"
+        assert running.settings_dialog.state["port"] == "COM5"
+        settings.sync()
+        assert settings.value("port") == "COM5"
     finally:
         running.close()
 
