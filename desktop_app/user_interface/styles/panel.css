@@ -13,23 +13,24 @@ input[type=checkbox], .settings input { accent-color:var(--accent); }
 .settings .actions button, .settings button { padding:7px 12px; }
 .settings input[type=range] { width:min(65%,340px); vertical-align:middle; accent-color:var(--accent); }
 .settings :focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+.settings #lighting { container:lighting / inline-size; }
 .settings #palette-heading { margin-top:12px; }
-.settings #palette {
- container-type:inline-size; display:grid; grid-template-columns:max-content minmax(0,1fr); column-gap:12px;
+.settings .color-group {
+ display:grid; grid-template-columns:10em minmax(0,1fr);
+ gap:12px; align-items:start; padding:10px 0;
 }
-.settings #palette .row {
- display:grid; grid-column:1/-1; grid-template-columns:subgrid;
- column-gap:inherit; align-items:center; padding:9px 0;
+.settings .color-group h4 {
+ margin:0; padding:12px 0; font-size:16px; line-height:24px;
 }
-.settings #palette .row + .row { border-top:1px solid var(--line); }
 .settings .colors { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; }
 .settings button.color {
- display:grid; grid-template-columns:22px minmax(0,1fr) 13px; gap:8px; align-items:center;
- min-height:44px; padding:7px 10px; text-align:left; font-size:14px; overflow-wrap:anywhere;
+ display:grid; grid-template-columns:24px minmax(0,1fr) 13px; gap:8px; align-items:center;
+ min-height:48px; padding:7px 10px; text-align:left; font-size:14px; line-height:20px;
+ font-weight:600; overflow-wrap:anywhere;
  border:1px solid #47505c; border-radius:6px; background:#252b34;
 }
 .settings .color::before {
- content:""; width:22px; height:22px; box-sizing:border-box;
+ content:""; width:24px; height:24px; box-sizing:border-box;
  border:1px solid #717c88; border-radius:4px; background:var(--swatch);
 }
 .settings .color::after {
@@ -37,10 +38,11 @@ input[type=checkbox], .settings input { accent-color:var(--accent); }
 }
 .settings .color:is(:hover,:focus-visible) { background:#2c333d; border-color:var(--accent); }
 .settings .color:is(:hover,:focus-visible)::after { opacity:1; }
-@container (max-width:760px) {
- .settings #palette .row { grid-template-columns:1fr; gap:7px; }
+@container lighting (max-width:760px) {
+ .settings .color-group { grid-template-columns:1fr; gap:7px; }
+ .settings .color-group h4 { padding:0; }
 }
-@container (max-width:560px) {
+@container lighting (max-width:560px) {
  .settings .colors { grid-template-columns:repeat(auto-fill,minmax(min(100%,175px),1fr)); }
 }
 .settings #microphone-status:empty { display:none; }

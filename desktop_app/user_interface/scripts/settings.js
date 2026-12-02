@@ -16,16 +16,21 @@ new QWebChannel(qt.webChannelTransport, ({objects: {panel}}) => {
   }
   for (const [group, entries] of colors) {
     const row = document.createElement("div");
-    row.className = "row";
-    const heading = document.createElement("b");
+    row.className = "color-group";
+    row.setAttribute("role", "group");
+    const heading = document.createElement("h4");
+    heading.id = "colors-" + entries[0][0];
     heading.textContent = group;
+    row.setAttribute("aria-labelledby", heading.id);
     const fields = document.createElement("div");
     fields.className = "colors";
     for (const [name, caption] of entries) {
       const button = document.createElement("button");
       button.id = name;
       button.className = "color";
-      button.textContent = caption;
+      const label = document.createElement("span");
+      label.textContent = caption;
+      button.append(label);
       button.setAttribute("aria-label", group + " — " + caption);
       button.onclick = () => panel.choose_color(name);
       colorFields.set(name, button);

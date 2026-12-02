@@ -95,26 +95,34 @@ def make_lighting_dialog(qtbot, tmp_path):
     return dialog, controller, repository, errors
 
 
-@pytest.mark.parametrize("width,height", [(880,565), (1280,845)])
+@pytest.mark.parametrize("width,height", [(880,565), (1280,845), (1920,1080)])
 def test_lighting_save_and_palette(qtbot, stage_browser, tmp_path, monkeypatch, in_next_dialog, width, height):
     dialog, controller, repository, errors = make_lighting_dialog(qtbot, tmp_path)
     dialog.widget.resize(width, height)
     page = stage_browser(dialog.widget)
     assert page.evaluate("document.querySelector('main').scrollWidth <= innerWidth")
     assert page.evaluate("document.querySelectorAll('#palette button.color').length") == 12
+    page.expect("#palette > .color-group:last-child button", "el.id", "perimeter")
     page.expect("#sound_ready", "el.getAttribute('aria-label')", "Звуковая кнопка — Настроена")
     page.expect("#voice_effect_active", "el.textContent", "Активен")
     page.expect("#voice_effect_active + #voice_effect_ready", "el.textContent", "Не активен")
     assert page.evaluate("""(() => {
-        const rows = [...document.querySelectorAll('#palette .row')];
-        const starts = rows.map(row => row.querySelector('button').getBoundingClientRect().left);
-        const ends = rows.map(row => {
-            const range = document.createRange();
-            range.selectNodeContents(row.querySelector('b'));
-            return range.getBoundingClientRect().right;
+        document.querySelector('#perimeter').scrollIntoView({block: 'center'});
+        const groups = [...document.querySelectorAll('#palette .color-group')];
+        const rect = el => el.getBoundingClientRect();
+        const firstButton = rect(groups[0].querySelector('button'));
+        return groups.length === 5 && groups.every(group => {
+            const heading = document.getElementById(group.getAttribute('aria-labelledby'));
+            const button = rect(group.querySelector('button'));
+            const text = document.createRange();
+            text.selectNodeContents(heading);
+            const ink = text.getBoundingClientRect();
+            const title = rect(heading);
+            return group.firstElementChild === heading
+                && button.left === firstButton.left && button.width === firstButton.width
+                && title.top === button.top && title.height === 48 && button.height >= 48
+                && ink.top > title.top && ink.bottom < title.bottom && ink.right < button.left;
         });
-        return Math.max(...starts) - Math.min(...starts) < 1
-            && Math.abs(starts[0] - Math.max(...ends) - 12) < 1;
     })()""")
     page.expect("#brightness", "el.max", "50")
     page.change("#brightness", 30)
@@ -160,6 +168,8 @@ def test_settings_hover_at_bottom_keeps_labels_still(qtbot, stage_browser, tmp_p
     page.evaluate("window.scrollTo(0, document.documentElement.scrollHeight)")
     page.expect("header", "el.getBoundingClientRect().bottom < 0", True)
     geometry = """[window.scrollY, ...Array.from(document.querySelectorAll('#palette button, #palette b'),
+    page.expect("#autostart", "el.getBoundingClientRect().bottom <= innerHeight", True)
+    geometry = """[window.scrollY, ...Array.from(document.querySelectorAll('#palette button, #palette h4'),
         el => { const r = el.getBoundingClientRect(); return [r.x, r.y, r.width, r.height] })]"""
     before = page.evaluate(geometry)
     for selector in ("#perimeter", "#preset_empty", "#perimeter"):
