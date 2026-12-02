@@ -62,6 +62,10 @@ def test_stage_layout_and_external_state(qtbot, stage_browser):
     view = StageView(recorder.callbacks())
     qtbot.addWidget(view.widget)
     stored = make_stored_configuration()
+    channels = list(stored.active.channels)
+    channels[1] = replace(channels[1], display_name="Наушники (WH-1000XM6)")
+    channels[3] = replace(channels[3], display_name="CABLE Output (VB-Audio Virtual Cable)")
+    stored = replace(stored, active=replace(stored.active, channels=tuple(channels)))
     view.render(stored)
     view.widget.show()
     browser = stage_browser(view.widget)
@@ -73,6 +77,24 @@ def test_stage_layout_and_external_state(qtbot, stage_browser):
         assert browser.evaluate("document.querySelectorAll('.strip input').length") == 4
         assert browser.evaluate("document.querySelectorAll('.preset').length") == 4
         assert browser.evaluate("document.querySelector('[title]') === null")
+        for index in (1, 3):
+            geometry = browser.element(f'.strip[data-index="{index}"] h3', """{
+                const box = el.getBoundingClientRect();
+                const style = getComputedStyle(el);
+                const lines = Number(style.webkitLineClamp);
+                const range = document.createRange();
+                range.selectNodeContents(el);
+                const visible = [...range.getClientRects()].filter(line => (line.top + line.bottom) / 2 < box.bottom);
+                return {
+                    allocated: box.height,
+                    lines,
+                    expected: parseFloat(style.lineHeight) * 2 + parseFloat(style.paddingBottom),
+                    space_below: visible.map(line => box.bottom - line.bottom)
+                };
+            }""")
+            assert geometry["lines"] == 2
+            assert abs(geometry["allocated"] - geometry["expected"]) < 1
+            assert geometry["space_below"] and min(geometry["space_below"]) >= 1
         for index in (0, 1):
             assert browser.element(f'.pad[data-index="{index}"] .sound-assignment', """{
                 const style = getComputedStyle(el);
