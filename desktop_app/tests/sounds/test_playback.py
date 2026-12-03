@@ -72,25 +72,23 @@ def test_same_button_restarts_without_affecting_other_button(
         lambda index, message: None,
     )
     first_path = tmp_path / "first.wav"
-    second_path = tmp_path / "second.mp3"
-
     service.play(0, first_path)
     first_player = factory.players[-1]
-    service.play(1, second_path)
+    service.play(1, first_path)
     other_player = factory.players[-1]
     service.play(0, first_path)
-    replacement = factory.players[-1]
 
-    assert first_player.start_count == 1
-    assert first_player.stop_count == 1
-    assert first_player.close_count == 1
+    assert factory.players == [first_player, other_player]
+    assert first_player.start_count == 2
+    assert first_player.stop_count == 0
+    assert first_player.close_count == 0
+    assert other_player.start_count == 1
     assert other_player.stop_count == 0
     assert other_player.close_count == 0
-    assert replacement.start_count == 1
-    assert started == [(0, first_path), (1, second_path), (0, first_path)]
+    assert started == [(0, first_path), (1, first_path), (0, first_path)]
 
 
-def test_late_finish_from_replaced_player_does_not_remove_new_run(
+def test_changed_file_replaces_player_and_ignores_old_completion(
     tmp_path: Path,
 ) -> None:
     factory = FakePlayerFactory()
@@ -102,13 +100,16 @@ def test_late_finish_from_replaced_player_does_not_remove_new_run(
         lambda index, message: None,
     )
 
-    service.play(3, tmp_path / "sound.wav")
+    service.play(3, tmp_path / "first.wav")
     old_player = factory.players[-1]
-    service.play(3, tmp_path / "sound.wav")
+    service.play(3, tmp_path / "second.wav")
     new_player = factory.players[-1]
     old_player.on_finished()
     new_player.on_finished()
 
+    assert new_player is not old_player
+    assert new_player.path == tmp_path / "second.wav"
+    assert old_player.stop_count == old_player.close_count == 1
     assert new_player.close_count == 1
     assert finished == [3]
 

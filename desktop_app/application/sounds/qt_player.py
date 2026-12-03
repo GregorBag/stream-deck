@@ -119,13 +119,11 @@ class _QtEndpoint:
         self._media_player.mediaStatusChanged.connect(self._handle_media_status)
         self._media_player.errorOccurred.connect(self._handle_error)
 
-    @property
-    def terminal(self) -> bool:
-        return self._terminal
-
     def start(self) -> None:
+        self._terminal = False
         self._media_player.setPosition(0)
-        self._media_player.play()
+        if not self._terminal:
+            self._media_player.play()
 
     def stop(self) -> None:
         self._media_player.stop()
@@ -204,24 +202,25 @@ class _PairedQtSoundPlayer:
     def start(self) -> None:
         if self._closed:
             return
+        virtual_was_active = "virtual" in self._started_roles
+        self._started_roles.clear()
+        self._successful_roles.clear()
+        self._failed_messages.clear()
         self._starting = True
         for role, endpoint in self._endpoints.items():
+            self._started_roles.add(role)
             try:
                 endpoint.start()
-                if not endpoint.terminal:
-                    self._started_roles.add(role)
-                    if role == "virtual":
-                        self._on_virtual_state(self, True)
-                        self._on_routing_active()
             except Exception as error:
                 message = str(error).strip() or type(error).__name__
-                self._failed_messages.append(message)
-                endpoint.close()
-                if role == "virtual":
-                    self._on_routing_error(message)
+                self._endpoint_failed(role, message)
         self._starting = False
-        if not self._started_roles:
-            self._report_error()
+        virtual_is_active = "virtual" in self._started_roles
+        if virtual_is_active != virtual_was_active:
+            self._on_virtual_state(self, virtual_is_active)
+        if virtual_is_active:
+            self._on_routing_active()
+        self._report_terminal_if_ready()
 
     def stop(self) -> None:
         for endpoint in self._endpoints.values():
@@ -260,18 +259,18 @@ class _PairedQtSoundPlayer:
             return
         self._started_roles.remove(role)
         self._successful_roles.add(role)
-        if role == "virtual":
-            self._on_virtual_state(self, False)
-        self._report_terminal_if_ready()
+        if not self._starting:
+            if role == "virtual":
+                self._on_virtual_state(self, False)
+            self._report_terminal_if_ready()
 
     def _endpoint_failed(self, role: str, message: str) -> None:
-        if self._closed:
+        if self._closed or role not in self._started_roles:
             return
         self._failed_messages.append(message)
-        was_started = role in self._started_roles
-        self._started_roles.discard(role)
+        self._started_roles.remove(role)
         if role == "virtual":
-            if was_started:
+            if not self._starting:
                 self._on_virtual_state(self, False)
             self._on_routing_error(message)
         if not self._starting:

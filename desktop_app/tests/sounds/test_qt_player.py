@@ -137,6 +137,31 @@ def test_paired_routes_finish_once_after_both_sides(tmp_path: Path) -> None:
     assert finished == ["done"]
 
 
+def test_restart_rewinds_both_routes_when_one_has_already_finished(tmp_path: Path) -> None:
+    finished: list[str] = []
+    player = make_factory("headphones", "cable").create(
+        tmp_path / "sound.wav", lambda: finished.append("done"), pytest.fail
+    )
+    player.start()
+    monitor, cable = FakeMediaPlayer.instances
+    cable.mediaStatusChanged.emit(QMediaPlayer.MediaStatus.EndOfMedia)
+    monitor.position = 300
+    cable.position = 500
+
+    player.start()
+
+    assert FakeMediaPlayer.instances == [monitor, cable]
+    assert monitor.position == cable.position == 0
+    assert monitor.play_count == cable.play_count == 2
+    assert monitor.stop_count == cable.stop_count == 0
+    assert cable.output.volumes[-1] == 0.5
+
+    monitor.mediaStatusChanged.emit(QMediaPlayer.MediaStatus.EndOfMedia)
+    assert finished == []
+    cable.mediaStatusChanged.emit(QMediaPlayer.MediaStatus.EndOfMedia)
+    assert finished == ["done"]
+
+
 def test_simultaneous_virtual_players_share_sound_bus(tmp_path: Path) -> None:
     factory = make_factory("headphones", "cable")
     first = factory.create(tmp_path / "first.wav", lambda: None, lambda message: None)

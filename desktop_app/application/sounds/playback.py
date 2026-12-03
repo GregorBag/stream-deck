@@ -1,12 +1,14 @@
 """Жизненный цикл независимых проигрывателей звуковых кнопок."""
 
 from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
 
 
 class SoundPlayer(Protocol):
     def start(self) -> None:
+        """Запустить звук с начала, в том числе при повторном вызове."""
         ...
 
     def stop(self) -> None:
@@ -26,6 +28,13 @@ class SoundPlayerFactory(Protocol):
         ...
 
 
+@dataclass(frozen=True)
+class _Playback:
+    generation: int
+    path: Path
+    player: SoundPlayer
+
+
 class SoundPlaybackService:
     """Поддерживает не более одного запуска на каждой из восьми кнопок."""
 
@@ -40,31 +49,31 @@ class SoundPlaybackService:
         self._on_started = on_started
         self._on_finished = on_finished
         self._on_error = on_error
-        self._players: dict[int, tuple[int, SoundPlayer]] = {}
+        self._players: dict[int, _Playback] = {}
         self._generation = 0
 
     def play(self, button_index: int, path: Path) -> bool:
         self._require_button_index(button_index)
         sound_path = Path(path)
-        self._release(button_index, stop=True)
-        self._generation += 1
-        generation = self._generation
+        active = self._players.get(button_index)
+        if active is not None and active.path != sound_path:
+            self._release(button_index, stop=True)
+            active = None
 
+        generation = active.generation if active is not None else self._generation + 1
         try:
-            player = self._player_factory.create(
-                sound_path,
-                lambda: self._handle_finished(button_index, generation),
-                lambda message: self._handle_error(
-                    button_index,
-                    generation,
-                    message,
-                ),
-            )
-            self._players[button_index] = (generation, player)
-            player.start()
+            if active is None:
+                self._generation = generation
+                player = self._player_factory.create(
+                    sound_path,
+                    lambda: self._handle_finished(button_index, generation),
+                    lambda message: self._handle_error(button_index, generation, message),
+                )
+                active = _Playback(generation, sound_path, player)
+                self._players[button_index] = active
+            active.player.start()
         except Exception as error:
-            current = self._players.get(button_index)
-            if current is not None and current[0] == generation:
+            if self._is_current(button_index, generation):
                 self._release(button_index, stop=True)
             message = str(error).strip() or type(error).__name__
             self._on_error(button_index, message)
@@ -98,16 +107,15 @@ class SoundPlaybackService:
 
     def _is_current(self, button_index: int, generation: int) -> bool:
         current = self._players.get(button_index)
-        return current is not None and current[0] == generation
+        return current is not None and current.generation == generation
 
     def _release(self, button_index: int, stop: bool) -> None:
         current = self._players.pop(button_index, None)
         if current is None:
             return
-        player = current[1]
         if stop:
-            player.stop()
-        player.close()
+            current.player.stop()
+        current.player.close()
 
     @staticmethod
     def _require_button_index(button_index: int) -> None:
