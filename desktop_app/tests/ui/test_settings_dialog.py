@@ -95,6 +95,30 @@ def make_lighting_dialog(qtbot, tmp_path):
     return dialog, controller, repository, errors
 
 
+def test_settings_slider_cursor_stays_on_input(qtbot, stage_browser, tmp_path):
+    dialog, *_ = make_lighting_dialog(qtbot, tmp_path)
+    page = stage_browser(dialog.widget)
+
+    for slider_id in ("microphone_gain", "sound_gain", "brightness"):
+        cursors = page.element(f"#{slider_id}", """{
+            el.scrollIntoView({block: 'center'});
+            const rect = el.getBoundingClientRect();
+            const caption = el.labels[0].getBoundingClientRect();
+            const value = el.nextElementSibling.getBoundingClientRect();
+            const y = rect.top + rect.height / 2;
+            const cursorAt = x => getComputedStyle(document.elementFromPoint(x, y)).cursor;
+            return {
+                slider: cursorAt(rect.left + rect.width / 2),
+                caption: cursorAt(caption.left + 4),
+                gap: cursorAt(rect.left - 8),
+                value: cursorAt(value.left + value.width / 2),
+            };
+        }""")
+        for area in ("gap", "value", "caption"):
+            assert cursors[area] in ("auto", "default"), (slider_id, area, cursors)
+        assert cursors["slider"] == "pointer", slider_id
+
+
 @pytest.mark.parametrize("width,height", [(880,565), (1280,845), (1920,1080)])
 def test_lighting_save_and_palette(qtbot, stage_browser, tmp_path, monkeypatch, in_next_dialog, width, height):
     dialog, controller, repository, errors = make_lighting_dialog(qtbot, tmp_path)

@@ -8,11 +8,13 @@ input[type=checkbox], .settings input { accent-color:var(--accent); }
 .settings section { margin:0 0 14px; padding:18px 22px; background:var(--panel); border:1px solid var(--line); border-radius:8px; }
 .settings h2::after { display:none; }
 .settings .row { display:grid; grid-template-columns:190px minmax(0,1fr); align-items:center; gap:14px; }
+.settings .slider-label { justify-self:start; cursor:default; }
 .settings select { width:100%; font-size:15px; padding:7px; }
 .settings p, .settings .row span { overflow-wrap:anywhere; }
 .settings .actions { display:flex; flex-wrap:wrap; justify-content:start; gap:8px; }
 .settings .actions button, .settings button { padding:7px 12px; }
 .settings input[type=range] { width:min(65%,340px); vertical-align:middle; accent-color:var(--accent); }
+.settings input[type=range]:enabled { cursor:pointer; }
 .settings :focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
 .settings #lighting { container:lighting / inline-size; }
 .settings #palette-heading { margin-top:12px; }

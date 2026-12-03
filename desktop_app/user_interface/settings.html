@@ -7,10 +7,11 @@
 <div class="row"><p id="panel-status" role="status"></p><div class="actions"><button id="refresh">Обновить</button><button id="connect">Подключить</button><button id="disconnect">Отключить</button></div></div></section>
 <section id="routing"><h2>Виртуальный микрофон</h2>
 <label class="row" for="input_device"><span>Физический микрофон</span><span><select id="input_device"></select></span></label><label class="row" for="monitor_device"><span>Мониторинг звуков</span><span><select id="monitor_device"></select></span></label>
-<label class="row" for="microphone_gain"><span>Громкость микрофона</span><span><input type="range" id="microphone_gain" min="0" max="100"> <output for="microphone_gain"></output></span></label><label class="row" for="sound_gain"><span>Громкость звуков</span><span><input type="range" id="sound_gain" min="0" max="100"> <output for="sound_gain"></output></span></label>
+<div class="row"><label class="slider-label" for="microphone_gain">Громкость микрофона</label><span><input type="range" id="microphone_gain" min="0" max="100"> <output for="microphone_gain"></output></span></div>
+<div class="row"><label class="slider-label" for="sound_gain">Громкость звуков</label><span><input type="range" id="sound_gain" min="0" max="100"> <output for="sound_gain"></output></span></div>
 <p id="microphone-status" role="status"></p></section>
 <section id="lighting"><h2>Подсветка панели</h2>
-<div class="row"><label for="brightness">Общая яркость</label>
+<div class="row"><label class="slider-label" for="brightness">Общая яркость</label>
 <div class="brightness-controls"><input type="range" id="brightness" min="0" max="50">
 <output for="brightness"></output>
 <button type="button" id="brightness-lock" aria-pressed="false" aria-label="Яркость до 100%">
