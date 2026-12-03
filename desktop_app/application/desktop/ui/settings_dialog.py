@@ -3,11 +3,19 @@
 from collections import Counter
 from dataclasses import replace
 
-from PySide6.QtCore import QTimer, Slot
+from PySide6.QtCore import QEvent, QTimer, Slot
 from application.desktop.ui.color_dialog import ColorDialog
 
 from application.desktop.web_page import WebPanel
 from panel.host.lighting import COLOR_LABELS
+from panel.host.protocol import CalibrationCommand, CalibrationReply
+from panel.host.transport import EMULATOR_PORT
+
+
+_CALIBRATION_CONFIRMATIONS = {
+    CalibrationReply.SAVED: "Калибровка сохранена на панели.",
+    CalibrationReply.CANCELLED: "Калибровка отменена.",
+}
 
 
 def device_options(devices, selected):
@@ -29,12 +37,19 @@ class SettingsDialog(WebPanel):
             autostart=False, routing=None, lighting=None, ports=[], port="",
             has_panel=hasattr(controller, "panel_ports"), disconnect=False,
             connection="Панель не подключена", microphone="Состояние ещё не определено",
+            calibration_available=False, calibration_step="START", calibration_busy=False,
+            calibration_message="Подключите панель для калибровки.",
             revision=0,
         ), parent)
         self._controller = controller
         self._show_error = show_error
         self._brightness_unlocked = False
         self._selected_panel_port = ""
+        self._calibration_pending: CalibrationCommand | None = None
+        self._calibration_timer = QTimer(self)
+        self._calibration_timer.setSingleShot(True)
+        self._calibration_timer.timeout.connect(self._calibration_timeout)
+        self.widget.installEventFilter(self)
 
     def open(self):
         self.refresh()
@@ -82,7 +97,85 @@ class SettingsDialog(WebPanel):
             self._selected_panel_port = selected
             if not preserve_selection:
                 self.refresh_panel_ports(preserve_selection=False)
+        available = (
+            status.code == "connected" and status.port_name != EMULATOR_PORT
+            and hasattr(self._controller, "calibrate_faders")
+        )
+        if available != self.state["calibration_available"]:
+            self._calibration_timer.stop()
+            self._calibration_pending = None
+            self.update(calibration_available=available, calibration_step="START", calibration_busy=False,
+                        calibration_message="")
+        if not available:
+            message = "Подключите панель для калибровки."
+            if status.port_name == EMULATOR_PORT:
+                message = "Калибровка доступна на физической панели."
+            elif status.code == "reconnecting":
+                message = "Связь с панелью потеряна. Подключите панель снова."
+            self.update(calibration_message=message)
         self.update(connection=status.message, disconnect=status.port_name is not None)
+
+    def eventFilter(self, watched, event):
+        if event.type() == QEvent.Type.Hide and watched is getattr(self, "widget", None):
+            if self.state["calibration_message"] in _CALIBRATION_CONFIRMATIONS.values():
+                self.update(calibration_message="")
+            self._cancel_hidden_calibration()
+        return super().eventFilter(watched, event)
+
+    def _cancel_hidden_calibration(self):
+        if self._calibration_pending not in (CalibrationCommand.HIGH, CalibrationCommand.CANCEL) and (
+            self._calibration_pending is not None or self.state["calibration_step"] != "START"
+        ):
+            self._send_calibration(CalibrationCommand.CANCEL)
+
+    def _send_calibration(self, command: CalibrationCommand):
+        self._calibration_pending = command
+        self.update(calibration_busy=True, calibration_message="Сохраняем на панели…" if command == CalibrationCommand.HIGH else "")
+        self._calibration_timer.start(2000)
+        self._controller.calibrate_faders(command)
+
+    def _calibration_timeout(self):
+        command = self._calibration_pending
+        if command in (CalibrationCommand.START, CalibrationCommand.LOW, CalibrationCommand.HIGH):
+            self._controller.calibrate_faders(CalibrationCommand.CANCEL)
+        self._calibration_pending = None
+        message = "Панель не ответила. Проверьте подключение и повторите калибровку."
+        if command == CalibrationCommand.START:
+            message = "Панель не ответила. Для калибровки нужна прошивка с её поддержкой."
+        elif command == CalibrationCommand.HIGH:
+            message = "Панель не подтвердила сохранение. Проверьте подключение."
+        self.update(calibration_step="START", calibration_busy=False, calibration_message=message)
+
+    def handle_calibration_reply(self, reply: CalibrationReply):
+        pending = self._calibration_pending
+        expected = {
+            CalibrationCommand.START: (CalibrationReply.READY,),
+            CalibrationCommand.LOW: (CalibrationReply.LOW_OK, CalibrationReply.UNSTABLE, CalibrationReply.BAD_STATE),
+            CalibrationCommand.HIGH: (CalibrationReply.SAVED, CalibrationReply.UNSTABLE, CalibrationReply.RANGE_ERROR,
+                                      CalibrationReply.STORAGE_ERROR, CalibrationReply.BAD_STATE),
+            CalibrationCommand.CANCEL: (CalibrationReply.CANCELLED,),
+        }
+        if reply not in expected.get(pending, ()):
+            return
+        self._calibration_timer.stop()
+        self._calibration_pending = None
+        step, message = {
+            CalibrationReply.READY: ("LOW", ""),
+            CalibrationReply.LOW_OK: ("HIGH", ""),
+            CalibrationReply.SAVED: ("START", _CALIBRATION_CONFIRMATIONS[CalibrationReply.SAVED]),
+            CalibrationReply.CANCELLED: ("START", _CALIBRATION_CONFIRMATIONS[CalibrationReply.CANCELLED]),
+            CalibrationReply.UNSTABLE: (self.state["calibration_step"], "Удерживайте все ползунки у упора и повторите замер."),
+            CalibrationReply.RANGE_ERROR: ("LOW", "Ход одного или нескольких ползунков слишком мал. Повторите оба замера."),
+            CalibrationReply.STORAGE_ERROR: ("HIGH", "Панель не смогла сохранить калибровку. Повторите или отмените."),
+            CalibrationReply.BAD_STATE: ("START", "Калибровка прервана. Начните заново."),
+        }[reply]
+        if reply == CalibrationReply.BAD_STATE:
+            self._controller.calibrate_faders(CalibrationCommand.CANCEL)
+        if reply in _CALIBRATION_CONFIRMATIONS and not self.widget.isVisible():
+            message = ""
+        self.update(calibration_step=step, calibration_busy=False, calibration_message=message)
+        if not self.widget.isVisible():
+            self._cancel_hidden_calibration()
 
     def set_virtual_microphone_status(self, state):
         message = state.message
@@ -101,6 +194,10 @@ class SettingsDialog(WebPanel):
             self.update(port=value)
         elif action == "refresh":
             controller.refresh_panel_ports()
+        elif action == "calibration" and self.state["calibration_available"] and not self.state["calibration_busy"]:
+            step = self.state["calibration_step"]
+            if value == step or (value == "CANCEL" and step != "START"):
+                self._send_calibration(CalibrationCommand(value))
         elif action in ("connect", "disconnect"):
             try:
                 controller.select_panel_port(value or None)

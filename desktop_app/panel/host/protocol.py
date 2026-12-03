@@ -1,6 +1,7 @@
 """Текстовый протокол панели; не зависит от COM-порта, Qt и часов."""
 
 from dataclasses import dataclass
+from enum import StrEnum
 import re
 
 
@@ -85,7 +86,25 @@ class LedUpdate:
         object.__setattr__(self, "colors", colors)
 
 
-Message = Hello | Goodbye | Ping | Pong | PanelState | LedUpdate
+class CalibrationCommand(StrEnum):
+    START = "START"
+    LOW = "LOW"
+    HIGH = "HIGH"
+    CANCEL = "CANCEL"
+
+
+class CalibrationReply(StrEnum):
+    READY = "READY"
+    LOW_OK = "LOW_OK"
+    SAVED = "SAVED"
+    CANCELLED = "CANCELLED"
+    UNSTABLE = "UNSTABLE"
+    RANGE_ERROR = "RANGE_ERROR"
+    STORAGE_ERROR = "STORAGE_ERROR"
+    BAD_STATE = "BAD_STATE"
+
+
+Message = Hello | Goodbye | Ping | Pong | PanelState | LedUpdate | CalibrationCommand | CalibrationReply
 
 
 def encode_message(message: Message) -> bytes:
@@ -103,6 +122,8 @@ def encode_message(message: Message) -> bytes:
     elif isinstance(message, LedUpdate):
         colors = "".join(f"{red:02X}{green:02X}{blue:02X}" for red, green, blue in message.colors)
         line = f"LEDS {message.brightness_percent} {colors}"
+    elif isinstance(message, (CalibrationCommand, CalibrationReply)):
+        line = f"CAL {message}"
     else:
         raise TypeError("Неизвестный тип сообщения протокола")
     return f"{line}\n".encode("ascii")
@@ -141,6 +162,10 @@ def decode_line(line: bytes) -> Message:
                 raise ValueError("Ожидались 24 RGB-цвета без разделителей")
             values = tuple(int(colors[index:index + 2], 16) for index in range(0, 144, 2))
             return LedUpdate(_decimal(brightness), tuple(values[index:index + 3] for index in range(0, 72, 3)))
+        case ["CAL", action] if action in CalibrationCommand:
+            return CalibrationCommand(action)
+        case ["CAL", action] if action in CalibrationReply:
+            return CalibrationReply(action)
         case _:
             raise ValueError("Неизвестный формат сообщения")
 

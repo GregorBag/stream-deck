@@ -4,7 +4,7 @@ import random
 import pytest
 
 from panel.host.protocol import (
-    MAX_LINE_BYTES, Hello, LedUpdate, LightingUpdateTracker, PanelState,
+    MAX_LINE_BYTES, CalibrationCommand, CalibrationReply, Hello, LedUpdate, LightingUpdateTracker, PanelState,
     Ping, Pong, StreamDecoder, decode_line, encode_message,
 )
 
@@ -16,6 +16,7 @@ def make_led_update():
 MESSAGES = (
     Hello(), Ping(0), Ping(65535), Pong(42),
     PanelState((0, 1023, 512, 1), 0x8001), make_led_update(), LedUpdate(100, ((255, 255, 255),) * 24),
+    *CalibrationCommand, *CalibrationReply,
 )
 
 
@@ -41,7 +42,7 @@ def test_wire_format_preserves_button_bits_and_logical_led_order():
     b"STATE 0 0 0 0 FFFFF", b"STATE 0 0 0 0 XXXX", b"LEDS 50 000000",
     b"LEDS 101 " + b"000000" * 24, b"LEDS 50 " + b"FFFFFF" * 24,
     b"LEDS 0 " + b"010000" * 24, b"LEDS 50 " + b"GG0000" * 24,
-    b"PING 1\x00", b"PING \xff", b"", b"UNKNOWN", b"x" * (MAX_LINE_BYTES + 1),
+    b"PING 1\x00", b"PING \xff", b"", b"UNKNOWN", b"CAL", b"CAL start", b"CAL LOW extra", b"x" * (MAX_LINE_BYTES + 1),
 ))
 def test_rejects_invalid_messages(line):
     with pytest.raises(ValueError):

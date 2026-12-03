@@ -6,7 +6,7 @@ from typing import Literal
 
 from panel.host.events import MutePressed, PanelEvent, PresetPressed, SoundPressed
 from panel.host.protocol import (
-    CONNECTION_TIMEOUT_MS, HEARTBEAT_INTERVAL_MS, Goodbye, Hello, LedUpdate,
+    CONNECTION_TIMEOUT_MS, HEARTBEAT_INTERVAL_MS, CalibrationCommand, CalibrationReply, Goodbye, Hello, LedUpdate,
     LightingUpdateTracker, PanelState, Ping, Pong, StreamDecoder, encode_message,
 )
 
@@ -22,6 +22,7 @@ class PanelSample:
 class SessionResult:
     samples: tuple[PanelSample, ...] = ()
     errors: tuple[str, ...] = ()
+    calibration_replies: tuple[CalibrationReply, ...] = ()
 
     @property
     def states(self) -> tuple[PanelState, ...]:
@@ -123,6 +124,14 @@ class PanelSession:
         error = self._expire() or self._send_lighting()
         return SessionResult(errors=(error,) if error else ())
 
+    def calibrate(self, command: CalibrationCommand, now_ms: int) -> SessionResult:
+        self._check_time(now_ms)
+        error = self._expire()
+        if self._status != "connected":
+            return SessionResult(errors=(error or "Панель не подключена",))
+        error = self._send(encode_message(command))
+        return SessionResult(errors=(error,) if error else ())
+
     def tick(self, now_ms: int) -> SessionResult:
         self._check_time(now_ms)
         error = self._expire()
@@ -140,6 +149,7 @@ class PanelSession:
         decoded = self._decoder.feed(data)
         errors = list(decoded.errors)
         samples = []
+        calibration_replies = []
         for message in decoded.messages:
             if isinstance(message, Hello):
                 if self._status == "connected":
@@ -167,6 +177,11 @@ class PanelSession:
                         sequence: timestamp for sequence, timestamp in self._pending_pings.items()
                         if timestamp > sent_at
                     }
+            elif isinstance(message, CalibrationReply):
+                calibration_replies.append(message)
+                if message in (CalibrationReply.SAVED, CalibrationReply.CANCELLED):
+                    # The next STATE establishes a new pickup position.
+                    self._previous_state = None
             elif isinstance(message, PanelState):
                 events = []
                 is_initial = self._previous_state is None
@@ -184,4 +199,4 @@ class PanelSession:
                 self._previous_state = message
             else:
                 errors.append("Сообщение недопустимо в направлении плата → приложение")
-        return SessionResult(tuple(samples), tuple(errors))
+        return SessionResult(tuple(samples), tuple(errors), tuple(calibration_replies))

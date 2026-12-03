@@ -54,10 +54,29 @@ new QWebChannel(qt.webChannelTransport, ({objects: {panel}}) => {
     input.nextElementSibling.value = value + "%";
   }
   let revision = -1;
+  const calibrationSteps = {
+    START: ["Начать калибровку", ""],
+    LOW: ["Запомнить минимум", "Опустите все четыре ползунка вниз до упора."],
+    HIGH: ["Запомнить максимум", "Поднимите все четыре ползунка вверх до упора."],
+  };
   function render() {
     const s = panel.state;
     byId("autostart").checked = s.autostart;
     byId("connection").hidden = !s.has_panel;
+    byId("calibration").hidden = !s.has_panel;
+    const [caption, instructions] = calibrationSteps[s.calibration_step];
+    const action = byId("calibration-action");
+    action.textContent = caption;
+    action.disabled = !s.calibration_available || s.calibration_busy;
+    const calibrationInstructions = byId("calibration-instructions");
+    calibrationInstructions.hidden = !instructions;
+    calibrationInstructions.textContent = instructions;
+    const cancel = byId("calibration-cancel");
+    cancel.hidden = s.calibration_step === "START";
+    cancel.disabled = s.calibration_busy;
+    const calibrationStatus = byId("calibration-status");
+    calibrationStatus.hidden = !s.calibration_message;
+    calibrationStatus.textContent = s.calibration_message;
     options("port", s.ports, s.port);
     byId("disconnect").disabled = !s.disconnect;
     byId("panel-status").textContent = s.connection;
@@ -96,6 +115,8 @@ new QWebChannel(qt.webChannelTransport, ({objects: {panel}}) => {
     byId(id).onclick = () => panel.change(id, id === "connect" ? byId("port").value : "");
   }
   byId("autostart").onchange = () => panel.change("autostart", String(byId("autostart").checked));
+  byId("calibration-action").onclick = () => panel.change("calibration", panel.state.calibration_step);
+  byId("calibration-cancel").onclick = () => panel.change("calibration", "CANCEL");
   byId("brightness-lock").onclick = () => panel.change("brightness_lock", "");
   panel.state_changed.connect(render);
   render();

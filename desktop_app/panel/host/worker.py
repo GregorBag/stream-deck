@@ -7,7 +7,7 @@ from PySide6.QtCore import QObject, QThread, QTimer, Signal, Slot
 
 from panel.host.connection import ConnectionUpdate, PanelConnection, PanelConnectionStatus
 from panel.host.events import PanelEvent
-from panel.host.protocol import LedUpdate, PanelState
+from panel.host.protocol import CalibrationCommand, CalibrationReply, LedUpdate, PanelState
 from panel.host.session import PanelSample, SessionResult
 from panel.host.transport import EMULATOR_PORT, PanelPort, PanelTransport, available_ports, create_transport, monotonic_ms
 
@@ -38,7 +38,7 @@ class _PanelWorker(QObject):
         if update.status != self._last_status:
             self._last_status = update.status
             self.status_changed.emit(update.status, self._revision)
-        if update.result.states or update.result.events:
+        if update.result.samples or update.result.calibration_replies:
             self.updated.emit(update.result, self._revision)
         for message in update.result.errors:
             if message != self._last_error:
@@ -86,6 +86,11 @@ class _PanelWorker(QObject):
     def set_lighting(self, update: LedUpdate) -> None:
         self._deliver(self._connection.set_lighting(update, self._clock()))
 
+    @Slot(object, int)
+    def calibrate(self, command: CalibrationCommand, revision: int) -> None:
+        if revision == self._revision:
+            self._deliver(self._connection.calibrate(command, self._clock()))
+
     @Slot(int, int)
     def press_button(self, index: int, revision: int) -> None:
         if revision == self._revision:
@@ -115,6 +120,7 @@ class PanelCoordinator(QObject):
     _start_requested = Signal()
     _select_requested = Signal(object, int)
     _lighting_requested = Signal(object)
+    _calibration_requested = Signal(object, int)
     _refresh_requested = Signal()
     _press_requested = Signal(int, int)
     _move_requested = Signal(int, int, int)
@@ -141,6 +147,7 @@ class PanelCoordinator(QObject):
         self._start_requested.connect(self._worker.start)
         self._select_requested.connect(self._worker.select_port)
         self._lighting_requested.connect(self._worker.set_lighting)
+        self._calibration_requested.connect(self._worker.calibrate)
         self._refresh_requested.connect(self._worker.refresh_ports)
         self._press_requested.connect(self._worker.press_button)
         self._move_requested.connect(self._worker.move_slider)
@@ -157,6 +164,7 @@ class PanelCoordinator(QObject):
         self._started = False
         self._closed = False
         self.on_ports_changed: Callable[[], None] = lambda: None
+        self.on_calibration_reply: Callable[[CalibrationReply], None] = lambda reply: None
 
     @property
     def ports(self) -> tuple[PanelPort, ...]:
@@ -204,6 +212,10 @@ class PanelCoordinator(QObject):
         self.start()
         self._lighting_requested.emit(update)
 
+    def calibrate(self, command: CalibrationCommand) -> None:
+        if not self._closed:
+            self._calibration_requested.emit(command, self._revision)
+
     def refresh_ports(self) -> None:
         self.start()
         if not self._closed:
@@ -239,6 +251,8 @@ class PanelCoordinator(QObject):
                     self._on_sample(sample)
             elif result.events:
                 self._on_events(result.events)
+            for reply in result.calibration_replies:
+                self.on_calibration_reply(reply)
 
     @Slot(object, int)
     def _deliver_status(self, status: PanelConnectionStatus, revision: int) -> None:

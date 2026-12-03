@@ -5,7 +5,7 @@ from PySide6.QtCore import QSettings
 from PySide6.QtWidgets import QLabel
 
 import application.bootstrap as bootstrap
-from panel.host.protocol import StreamDecoder, LedUpdate
+from panel.host.protocol import LedUpdate, PanelState, StreamDecoder, encode_message
 from panel.host.transport import EMULATOR_PORT, EmulatedPanelTransport, PanelPort
 from panel.host.worker import PanelCoordinator
 from test_bootstrap import (
@@ -14,7 +14,7 @@ from test_bootstrap import (
 )
 
 
-def build_running(qtbot, tmp_path, monkeypatch, *, port_provider=None, before_open=None):
+def build_running(qtbot, tmp_path, monkeypatch, *, port_provider=None, before_open=None, calibration_replies=None):
     transports = []
     class RecordingTransport(EmulatedPanelTransport):
         def __init__(self):
@@ -22,6 +22,9 @@ def build_running(qtbot, tmp_path, monkeypatch, *, port_provider=None, before_op
             self.sent = []
         def write(self, data):
             self.sent.append(data)
+            if calibration_replies is not None and data.startswith(b"CAL "):
+                self._incoming.extend(calibration_replies[data].pop(0))
+                return len(data)
             return super().write(data)
     def factory(name):
         if before_open:
@@ -130,6 +133,97 @@ def connect_emulator(qtbot, running, stage_browser):
     settings.click("#connect")
     qtbot.waitUntil(lambda: running.panel_coordinator.status.code == "connected")
     assert running.main_window.widget.findChild(QLabel, "panel_connection_status").text() == "Имитатор подключён"
+
+
+def test_fader_calibration_in_settings_retries_and_resets_pickup(qtbot, tmp_path, monkeypatch, stage_browser):
+    final_state = encode_message(PanelState((1023,) * 4, 0))
+    replies = {
+        b"CAL START\n": [b"CAL READY\n"] * 3,
+        b"CAL LOW\n": [b"CAL UNSTABLE\n", b"CAL LOW_OK\n", b"CAL LOW_OK\n"],
+        b"CAL HIGH\n": [b"CAL RANGE_ERROR\n", b"CAL SAVED\n" + final_state],
+        b"CAL CANCEL\n": [b"CAL CANCELLED\n" + final_state] * 2,
+    }
+    running, transports = build_running(
+        qtbot, tmp_path, monkeypatch, port_provider=lambda: (PanelPort("COM7", "USB"),),
+        calibration_replies=replies,
+    )
+    try:
+        running.main_window.show_page("settings")
+        settings = stage_browser(running.settings_dialog.widget)
+        action = "#calibration-action"
+        settings.expect(action, "el.disabled", True)
+        settings.expect("#calibration-instructions", "el.hidden", True)
+        assert settings.element("#calibration", "el.previousElementSibling.id") == "lighting"
+        running.settings_dialog.change("connect", "COM7")
+        settings.expect(action, "el.disabled", False)
+        running.panel_coordinator.move_emulated_slider(0, 1023)
+        qtbot.waitUntil(lambda: running.panel_coordinator.latest_state is not None
+                        and running.panel_coordinator.latest_state.sliders[0] == 1023)
+        running.panel_coordinator.move_emulated_slider(0, 400)
+        def volume():
+            return running.configuration_service.stored_configuration.active.channels[0].volume
+        qtbot.waitUntil(lambda: volume() == 400 / 1023)
+
+        settings.click(action)
+        settings.expect(action, "el.textContent", "Запомнить минимум")
+        settings.expect("#calibration-instructions", "el.hidden", False)
+        settings.expect("#calibration-instructions", "el.textContent", "Опустите все четыре ползунка вниз до упора.")
+        settings.click(action)
+        settings.expect("#calibration-status", "el.textContent.includes('повторите замер')", True)
+        settings.click(action)
+        settings.expect(action, "el.textContent", "Запомнить максимум")
+        settings.expect("#calibration-instructions", "el.textContent", "Поднимите все четыре ползунка вверх до упора.")
+        settings.click(action)
+        settings.expect(action, "el.textContent", "Запомнить минимум")
+        settings.click(action)
+        settings.expect(action, "el.textContent", "Запомнить максимум")
+        settings.click(action)
+        settings.expect("#calibration-status", "el.textContent", "Калибровка сохранена на панели.")
+        settings.expect("#calibration-instructions", "el.hidden", True)
+        assert running.panel_coordinator.latest_state.sliders == (1023,) * 4
+        assert volume() == 400 / 1023
+
+        running.main_window.show_page("configuration")
+        running.main_window.show_page("settings")
+        settings.expect("#calibration-status", "el.hidden", True)
+
+        settings.click(action)
+        settings.expect("#calibration-cancel", "el.hidden", False)
+        settings.click("#calibration-cancel")
+        settings.expect("#calibration-status", "el.textContent", "Калибровка отменена.")
+        running.main_window.show_page("configuration")
+        running.main_window.show_page("settings")
+        settings.expect("#calibration-status", "el.hidden", True)
+
+        settings.click(action)
+        settings.expect("#calibration-cancel", "el.hidden", False)
+        running.main_window.show_page("configuration")
+        qtbot.waitUntil(lambda: transports[0].sent.count(b"CAL CANCEL\n") == 2)
+        qtbot.waitUntil(lambda: running.settings_dialog.state["calibration_step"] == "START")
+        running.main_window.show_page("settings")
+        settings.expect("#calibration-status", "el.hidden", True)
+    finally:
+        running.close()
+
+
+def test_fader_calibration_times_out_with_older_firmware(qtbot, tmp_path, monkeypatch, stage_browser):
+    running, transports = build_running(
+        qtbot, tmp_path, monkeypatch, port_provider=lambda: (PanelPort("COM7", "USB"),),
+        calibration_replies={b"CAL START\n": [b""], b"CAL CANCEL\n": [b""]},
+    )
+    try:
+        running.main_window.show_page("settings")
+        settings = stage_browser(running.settings_dialog.widget)
+        running.settings_dialog.change("connect", "COM7")
+        settings.expect("#calibration-action", "el.disabled", False)
+        settings.click("#calibration-action")
+        settings.expect("#calibration-action", "el.disabled", True)
+        settings.expect("#calibration-status", "el.textContent.includes('нужна прошивка')", True)
+        settings.expect("#calibration-action", "el.disabled", False)
+        qtbot.waitUntil(lambda: b"CAL CANCEL\n" in transports[0].sent)
+        assert running.panel_coordinator.status.code == "connected"
+    finally:
+        running.close()
 
 
 def test_stage_tracks_audio_and_emulated_pickup(qtbot, tmp_path, monkeypatch, stage_browser):

@@ -312,6 +312,7 @@ def build_application(data_root: Path | None = None) -> RunningApplication:
         settings_dialog.set_panel_connection_status,
     ))
     panel_coordinator.on_ports_changed = settings_dialog.refresh_panel_ports
+    panel_coordinator.on_calibration_reply = settings_dialog.handle_calibration_reply
     main_window.add_settings_page(
         settings_dialog.widget,
         settings_dialog.refresh,

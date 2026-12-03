@@ -5,7 +5,7 @@ from dataclasses import dataclass
 import logging
 from typing import Literal
 
-from panel.host.protocol import LedUpdate
+from panel.host.protocol import CalibrationCommand, LedUpdate
 from panel.host.session import PanelSession, SessionResult
 from panel.host.transport import EmulatedPanelTransport, PanelTransport, create_transport
 
@@ -88,6 +88,12 @@ class PanelConnection:
             return self._failed(now_ms, result.errors[-1] if result.errors else "Связь потеряна")
         return ConnectionUpdate(self._status, result)
 
+    def calibrate(self, command: CalibrationCommand, now_ms: int) -> ConnectionUpdate:
+        result = self._session.calibrate(command, now_ms)
+        if self._session_started and self._session.status == "closed":
+            return self._failed(now_ms, result.errors[-1])
+        return ConnectionUpdate(self._status, result)
+
     def press_emulated_button(self, index: int, now_ms: int) -> ConnectionUpdate:
         if isinstance(self._transport, EmulatedPanelTransport) and self._session.status == "connected":
             try:
@@ -130,7 +136,11 @@ class PanelConnection:
         if self._session.status == "connected":
             self._port_name = self._status.port_name
             self._status = PanelConnectionStatus("connected", self._port_name, "Панель подключена")
-        return ConnectionUpdate(self._status, SessionResult(result.samples, result.errors + tick.errors))
+        elif self._status.code == "connected":
+            self._status = PanelConnectionStatus("connecting", self._port_name, "Подключение к панели…")
+        return ConnectionUpdate(self._status, SessionResult(
+            result.samples, result.errors + tick.errors, result.calibration_replies,
+        ))
 
     def move_emulated_slider(self, index: int, value: int, now_ms: int) -> ConnectionUpdate:
         if isinstance(self._transport, EmulatedPanelTransport) and self._session.status == "connected":

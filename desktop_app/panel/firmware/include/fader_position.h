@@ -1,5 +1,27 @@
 #pragma once
 
+struct FaderRange {
+  int minimum;
+  int maximum;
+};
+
+inline bool valid_fader_range(FaderRange range) {
+  constexpr int minimum_span = 128;
+  return range.minimum >= 0 && range.maximum <= 1023 && range.maximum >= range.minimum
+      && range.maximum - range.minimum >= minimum_span;
+}
+
+inline int normalize_fader(int adc_value, FaderRange range) {
+  if (adc_value <= range.minimum) {
+    return 0;
+  }
+  if (adc_value >= range.maximum) {
+    return 1023;
+  }
+  const int span = range.maximum - range.minimum;
+  return static_cast<int>(((adc_value - range.minimum) * 1023L + span / 2) / span);
+}
+
 inline int fader_position(int adc_value) {
   constexpr int adc_max = 1023;
   constexpr int endpoint_codes = 17;

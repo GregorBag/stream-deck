@@ -3,6 +3,7 @@
 #include <Adafruit_NeoPixel.h>
 #include <string.h>
 
+#include "fader_calibration_store.h"
 #include "fader_position.h"
 
 namespace {
@@ -20,8 +21,11 @@ constexpr uint8_t button_numbers[row_count][column_count] = {
 };
 constexpr unsigned long debounce_ms = 25;
 constexpr uint8_t fader_pins[] = {A0, A1, A2, A3};
+constexpr uint8_t fader_count = sizeof(fader_pins);
+static_assert(fader_count == FaderCalibrationStore::fader_count, "Calibration must cover all faders");
 constexpr unsigned long fader_interval_ms = 5;
 constexpr uint8_t fader_sample_count = 8;
+constexpr int calibration_max_sample_spread = 16;
 constexpr char hello[] = "HELLO DJ_POLTORASHKA 1";
 constexpr uint8_t max_line_length = 192;
 constexpr uint8_t led_data_pin = 2;
@@ -47,8 +51,13 @@ Adafruit_NeoPixel panel_leds(led_count, led_data_pin, NEO_GRB + NEO_KHZ800);
 
 uint16_t raw_buttons = 0;
 uint16_t stable_buttons = 0;
-FaderPositionFilter fader_positions[sizeof(fader_pins)];
-int fader_samples[sizeof(fader_pins)][fader_sample_count] = {};
+FaderPositionFilter fader_positions[fader_count];
+int fader_samples[fader_count][fader_sample_count] = {};
+FaderCalibrationStore fader_calibration;
+enum class CalibrationStage { Idle, Low, High };
+CalibrationStage calibration_stage = CalibrationStage::Idle;
+enum class FaderScan { Initial, AfterCalibration, Regular };
+int calibration_minimums[fader_count] = {};
 uint8_t fader_sample_index = 0;
 unsigned long last_fader_scan = 0;
 unsigned long changed_at[button_count] = {};
@@ -76,6 +85,7 @@ void set_standby_perimeter(uint8_t level) {
 
 void enter_standby(unsigned long now) {
   session_started = false;
+  calibration_stage = CalibrationStage::Idle;
   standby_started_at = now;
   standby_frame = 0;
   set_standby_perimeter(white_level);
@@ -127,31 +137,105 @@ void send_state() {
   Serial.println(mask);
 }
 
-bool scan_faders(bool initial) {
+bool scan_faders(FaderScan scan) {
   bool changed = false;
-  for (uint8_t index = 0; index < sizeof(fader_pins); ++index) {
+  for (uint8_t index = 0; index < fader_count; ++index) {
     const int sample = analogRead(fader_pins[index]);
     auto& samples = fader_samples[index];
-    if (initial) {
+    if (scan == FaderScan::Initial) {
       for (int& reading : samples) {
         reading = sample;
       }
     }
     samples[fader_sample_index] = sample;
+    if (calibration_stage != CalibrationStage::Idle) {
+      continue;
+    }
     int sum = 0;
     for (const int reading : samples) {
       sum += reading;
     }
-    const int averaged = sum / fader_sample_count;
+    const int normalized = normalize_fader(sum / fader_sample_count, fader_calibration.range(index));
     auto& fader = fader_positions[index];
-    if (initial) {
-      fader.reset(averaged);
+    if (scan == FaderScan::Regular) {
+      changed = fader.update(normalized) || changed;
     } else {
-      changed = fader.update(averaged) || changed;
+      fader.reset(normalized);
     }
   }
   fader_sample_index = (fader_sample_index + 1) % fader_sample_count;
   return changed;
+}
+
+bool capture_faders(int (&positions)[fader_count]) {
+  for (uint8_t index = 0; index < fader_count; ++index) {
+    int smallest = 1023;
+    int largest = 0;
+    int sum = 0;
+    for (const int sample : fader_samples[index]) {
+      smallest = min(smallest, sample);
+      largest = max(largest, sample);
+      sum += sample;
+    }
+    if (largest - smallest > calibration_max_sample_spread) {
+      return false;
+    }
+    positions[index] = sum / fader_sample_count;
+  }
+  return true;
+}
+
+void finish_calibration(const __FlashStringHelper* reply) {
+  calibration_stage = CalibrationStage::Idle;
+  scan_faders(FaderScan::AfterCalibration);
+  Serial.println(reply);
+  send_state();
+}
+
+void handle_calibration(const char* command) {
+  if (strcmp(command, "START") == 0) {
+    calibration_stage = CalibrationStage::Low;
+    Serial.println(F("CAL READY"));
+    return;
+  }
+  if (strcmp(command, "CANCEL") == 0) {
+    finish_calibration(F("CAL CANCELLED"));
+    return;
+  }
+
+  const bool low = strcmp(command, "LOW") == 0;
+  const bool high = strcmp(command, "HIGH") == 0;
+  if ((low && calibration_stage != CalibrationStage::Low)
+      || (high && calibration_stage != CalibrationStage::High) || (!low && !high)) {
+    Serial.println(F("CAL BAD_STATE"));
+    return;
+  }
+  int positions[fader_count];
+  if (!capture_faders(positions)) {
+    Serial.println(F("CAL UNSTABLE"));
+    return;
+  }
+  if (low) {
+    memcpy(calibration_minimums, positions, sizeof(calibration_minimums));
+    calibration_stage = CalibrationStage::High;
+    Serial.println(F("CAL LOW_OK"));
+    return;
+  }
+
+  FaderRange ranges[fader_count];
+  for (uint8_t index = 0; index < fader_count; ++index) {
+    ranges[index] = {calibration_minimums[index], positions[index]};
+    if (!valid_fader_range(ranges[index])) {
+      calibration_stage = CalibrationStage::Low;
+      Serial.println(F("CAL RANGE_ERROR"));
+      return;
+    }
+  }
+  if (!fader_calibration.save(ranges)) {
+    Serial.println(F("CAL STORAGE_ERROR"));
+    return;
+  }
+  finish_calibration(F("CAL SAVED"));
 }
 
 bool update_buttons() {
@@ -249,11 +333,12 @@ void receive_led_frame(const char* field) {
 void handle_line(const char* line) {
   if (strcmp(line, hello) == 0) {
     session_started = true;
+    calibration_stage = CalibrationStage::Idle;
     awaiting_led_frame = true;
     panel_leds.clear();
     led_update_pending = true;
     last_ping_at = millis();
-    scan_faders(true);
+    scan_faders(FaderScan::Initial);
     last_fader_scan = millis();
     Serial.println(hello);
     send_state();
@@ -270,6 +355,10 @@ void handle_line(const char* line) {
   }
   if (strncmp(line, "LEDS ", 5) == 0) {
     receive_led_frame(line + 5);
+    return;
+  }
+  if (strncmp(line, "CAL ", 4) == 0) {
+    handle_calibration(line + 4);
     return;
   }
   if (strncmp(line, "PING ", 5) != 0 || line[5] == '\0') {
@@ -316,6 +405,7 @@ void receive_serial() {
 } // namespace
 
 void setup() {
+  fader_calibration.load();
   for (const uint8_t pin : row_pins) {
     pinMode(pin, INPUT);
     digitalWrite(pin, LOW);
@@ -338,7 +428,7 @@ void loop() {
   const unsigned long now = millis();
   if (now - last_fader_scan >= fader_interval_ms) {
     last_fader_scan = now;
-    faders_changed = scan_faders(false);
+    faders_changed = scan_faders(FaderScan::Regular);
   }
   if (session_started && (buttons_changed || faders_changed)) {
     send_state();

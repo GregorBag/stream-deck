@@ -13,6 +13,7 @@ from application.audio.routing_models import AudioDeviceDescriptor
 from application.audio.routing_settings import AudioRoutingSettings
 from panel.host.lighting import LightingSettings, LightingSettingsRepository
 from panel.host.connection import PanelConnectionStatus
+from panel.host.protocol import CalibrationCommand
 
 if TYPE_CHECKING:
     from panel.host.worker import PanelCoordinator
@@ -78,6 +79,10 @@ class SettingsController:
 
     def panel_status(self) -> PanelConnectionStatus:
         return self._panel_coordinator.status if self._panel_coordinator else PanelConnectionStatus()
+
+    def calibrate_faders(self, command: CalibrationCommand) -> None:
+        if self._panel_coordinator is not None:
+            self._panel_coordinator.calibrate(command)
 
     def select_panel_port(self, name: str | None) -> None:
         if self._panel_coordinator:
