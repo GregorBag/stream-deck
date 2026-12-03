@@ -377,6 +377,7 @@ class AppController:
         self._refresh()
 
     def handle_panel_event(self, event) -> None:
+        self._audio_coordinator.end_fader_batch()
         self._event_router.route(event)
 
     def _arm_faders(self) -> None:
@@ -410,7 +411,9 @@ class AppController:
             if value is not None and value != channel.volume:
                 panel = self._editor.set_volume(panel, index, value)
                 changed = True
-        if changed and not self._replace_active(panel, "Конфигурация", refresh=False):
+        if changed and not self._replace_active(
+            panel, "Конфигурация", refresh=False, coalesce_faders=True,
+        ):
             self._arm_faders()
         # Внутри STATE сначала обрабатываются ползунки, затем кнопки.
         # Пресет сохраняет состояние на момент нажатия и заново включает подхват.
@@ -459,6 +462,7 @@ class AppController:
         error_title: str,
         sync_audio: bool = True,
         refresh: bool = True,
+        coalesce_faders: bool = False,
     ) -> bool:
         try:
             self._configuration_service.replace_active(panel)
@@ -469,7 +473,9 @@ class AppController:
             replaced = True
             if sync_audio:
                 self._audio_revision = (
-                    self._audio_coordinator.apply_configuration(panel)
+                    self._audio_coordinator.apply_configuration(
+                        panel, coalesce_faders=coalesce_faders,
+                    )
                 )
         if refresh or not replaced:
             self._refresh()

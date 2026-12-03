@@ -40,10 +40,13 @@ class RecordingAudioCoordinator:
         self.started.append(panel)
         return self.revision
 
-    def apply_configuration(self, panel) -> int:
+    def apply_configuration(self, panel, *, coalesce_faders: bool = False) -> int:
         self.revision += 1
         self.applied.append(panel)
         return self.revision
+
+    def end_fader_batch(self) -> None:
+        pass
 
     def adopt_channel(self, panel, channel_index: int) -> int:
         self.revision += 1

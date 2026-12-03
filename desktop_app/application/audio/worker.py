@@ -2,6 +2,7 @@
 
 from collections.abc import Callable
 from dataclasses import replace
+from threading import Lock
 from typing import Protocol
 
 from PySide6.QtCore import QObject, QThread, QTimer, Signal, Slot
@@ -46,6 +47,28 @@ class CoordinatorAudioService(Protocol):
 
     def close(self) -> None:
         ...
+
+
+class _FaderBatch:
+    """Хранит последнее положение до начала обработки в аудиопотоке."""
+
+    def __init__(self, panel: PanelConfiguration, revision: int) -> None:
+        self._lock = Lock()
+        self._pending: tuple[PanelConfiguration, int] | None = (panel, revision)
+
+    def replace_pending(self, panel: PanelConfiguration, revision: int) -> bool:
+        with self._lock:
+            if self._pending is None:
+                return False
+            self._pending = (panel, revision)
+            return True
+
+    def take(self) -> tuple[PanelConfiguration, int]:
+        with self._lock:
+            pending = self._pending
+            assert pending is not None
+            self._pending = None
+            return pending
 
 
 class _AudioWorker(QObject):
@@ -95,6 +118,10 @@ class _AudioWorker(QObject):
     ) -> None:
         self._revision = revision
         self._run_command(lambda: self._service.apply_configuration(panel))
+
+    @Slot(object)
+    def apply_fader_batch(self, batch: _FaderBatch) -> None:
+        self.apply_configuration(*batch.take())
 
     @Slot(object, int, int)
     def adopt_channel(
@@ -150,6 +177,7 @@ class AudioCoordinator(QObject):
 
     _start_requested = Signal(object, int)
     _apply_requested = Signal(object, int)
+    _fader_batch_requested = Signal(object)
     _adopt_requested = Signal(object, int, int)
     _stop_requested = Signal()
 
@@ -174,6 +202,7 @@ class AudioCoordinator(QObject):
         self._worker.moveToThread(self._thread)
         self._start_requested.connect(self._worker.start)
         self._apply_requested.connect(self._worker.apply_configuration)
+        self._fader_batch_requested.connect(self._worker.apply_fader_batch)
         self._adopt_requested.connect(self._worker.adopt_channel)
         self._stop_requested.connect(self._worker.stop)
         self._worker.updates_ready.connect(self._deliver_updates)
@@ -181,6 +210,7 @@ class AudioCoordinator(QObject):
         self._thread.finished.connect(self._worker.deleteLater)
         self._started = False
         self._revision = 0
+        self._fader_batch: _FaderBatch | None = None
 
     @property
     def poll_interval_ms(self) -> int:
@@ -199,12 +229,29 @@ class AudioCoordinator(QObject):
         self._start_requested.emit(panel, self._revision)
         return self._revision
 
-    def apply_configuration(self, panel: PanelConfiguration) -> int:
+    def apply_configuration(
+        self,
+        panel: PanelConfiguration,
+        *,
+        coalesce_faders: bool = False,
+    ) -> int:
         if not self._started:
             raise RuntimeError("Аудиокоординатор ещё не запущен")
         self._revision += 1
-        self._apply_requested.emit(panel, self._revision)
+        if coalesce_faders:
+            if self._fader_batch is None or not self._fader_batch.replace_pending(
+                panel, self._revision,
+            ):
+                self._fader_batch = _FaderBatch(panel, self._revision)
+                self._fader_batch_requested.emit(self._fader_batch)
+        else:
+            self.end_fader_batch()
+            self._apply_requested.emit(panel, self._revision)
         return self._revision
+
+    def end_fader_batch(self) -> None:
+        """Оставляет поставленное в очередь значение перед следующей командой."""
+        self._fader_batch = None
 
     def adopt_channel(
         self,
@@ -214,12 +261,14 @@ class AudioCoordinator(QObject):
         if not self._started:
             raise RuntimeError("Аудиокоординатор ещё не запущен")
         self._revision += 1
+        self.end_fader_batch()
         self._adopt_requested.emit(panel, channel_index, self._revision)
         return self._revision
 
     def close(self) -> None:
         if not self._thread.isRunning():
             return
+        self.end_fader_batch()
         self._stop_requested.emit()
         self._thread.wait()
 

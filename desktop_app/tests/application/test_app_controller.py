@@ -163,6 +163,8 @@ class FakeAudioCoordinator:
     def __init__(self) -> None:
         self.started: list[PanelConfiguration] = []
         self.applied: list[PanelConfiguration] = []
+        self.fader_batches_ended = 0
+        self.coalesced: list[PanelConfiguration] = []
         self.adopted: list[tuple[PanelConfiguration, int]] = []
         self.revision = 0
 
@@ -171,10 +173,17 @@ class FakeAudioCoordinator:
         self.revision += 1
         return self.revision
 
-    def apply_configuration(self, panel: PanelConfiguration) -> int:
+    def apply_configuration(
+        self, panel: PanelConfiguration, *, coalesce_faders: bool = False,
+    ) -> int:
         self.applied.append(panel)
+        if coalesce_faders:
+            self.coalesced.append(panel)
         self.revision += 1
         return self.revision
+
+    def end_fader_batch(self) -> None:
+        self.fader_batches_ended += 1
 
     def adopt_channel(
         self,

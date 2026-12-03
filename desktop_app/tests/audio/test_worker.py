@@ -1,6 +1,7 @@
 """Проверки фонового выполнения аудиосервиса."""
 
 from collections.abc import Callable
+from dataclasses import replace
 from threading import Event, Timer
 
 from PySide6.QtCore import QThread
@@ -166,6 +167,62 @@ def test_coordinator_marks_updates_with_current_configuration_revision(
         coordinator.close()
 
     assert second_revision == first_revision + 1
+
+
+def test_coordinator_keeps_latest_fader_update_between_ordered_commands(
+    qtbot: QtBot,
+) -> None:
+    service = FakeAudioService()
+    poll_started = Event()
+    release_poll = Event()
+    updates: list[tuple[ChannelAudioUpdate, ...]] = []
+
+    def poll() -> tuple[ChannelAudioUpdate, ...]:
+        poll_started.set()
+        release_poll.wait(timeout=5)
+        return (ChannelAudioUpdate(0, 0.5, False, "active", "Динамики", False),)
+
+    service.poll_action = poll
+    coordinator = make_test_coordinator(service, updates.append, lambda error: None)
+    initial = make_panel()
+
+    def panel_at(volume: float) -> PanelConfiguration:
+        return replace(
+            initial, channels=(MixerChannelConfig("master", volume, False), *initial.channels[1:]),
+        )
+
+    try:
+        coordinator.start(initial)
+        qtbot.waitUntil(poll_started.is_set)
+        coordinator.apply_configuration(panel_at(0.1), coalesce_faders=True)
+        coordinator.apply_configuration(panel_at(0.2), coalesce_faders=True)
+        coordinator.end_fader_batch()
+        coordinator.apply_configuration(panel_at(0.3), coalesce_faders=True)
+        coordinator.apply_configuration(panel_at(0.4), coalesce_faders=True)
+        coordinator.apply_configuration(panel_at(0.5))
+        coordinator.apply_configuration(panel_at(0.6), coalesce_faders=True)
+        coordinator.apply_configuration(panel_at(0.7), coalesce_faders=True)
+        coordinator.adopt_channel(panel_at(0.7), 0)
+        coordinator.apply_configuration(panel_at(0.8), coalesce_faders=True)
+        final_revision = coordinator.apply_configuration(panel_at(0.9), coalesce_faders=True)
+
+        release_poll.set()
+        qtbot.waitUntil(lambda: any(batch[0].revision == final_revision for batch in updates))
+
+        assert [panel.channels[0].volume for panel, _ in service.apply_calls] == [
+            0.2, 0.4, 0.5, 0.7, 0.9,
+        ]
+        assert [panel for panel, _, _ in service.adopt_calls] == [panel_at(0.7)]
+
+        next_revision = coordinator.apply_configuration(panel_at(1.0), coalesce_faders=True)
+        qtbot.waitUntil(lambda: any(batch[0].revision == next_revision for batch in updates))
+        assert service.apply_calls[-1][0] == panel_at(1.0)
+        coordinator.apply_configuration(panel_at(0.0), coalesce_faders=True)
+    finally:
+        release_poll.set()
+        coordinator.close()
+
+    assert service.apply_calls[-1][0] == panel_at(0.0)
 
 
 def test_coordinator_reports_repeated_error_only_once_until_success(

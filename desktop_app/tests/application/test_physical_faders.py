@@ -43,6 +43,9 @@ def test_mute_does_not_reset_pickup_or_get_cleared_by_motion(tmp_path):
     context.controller.handle_panel_sample(sample(512, initial=True))
     context.controller.handle_panel_sample(sample(600, events=(MutePressed(0),)))
     assert context.service.stored_configuration.active.channels[0].muted
+    assert context.audio.fader_batches_ended == 1
+    assert context.audio.coalesced == [context.audio.applied[0]]
+    assert not context.audio.coalesced[0].channels[0].muted
     context.controller.handle_panel_sample(sample(200))
     assert volume(context) == pytest.approx(200 / 1023)
     assert context.service.stored_configuration.active.channels[0].muted
