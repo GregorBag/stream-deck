@@ -1,5 +1,6 @@
 from dataclasses import replace
 
+import pytest
 from PySide6.QtCore import QPoint, Qt
 
 from application.configuration.models import PresetConfig, SoundButtonConfig
@@ -55,6 +56,61 @@ def test_all_stage_controls_dispatch_their_own_slot(qtbot, stage_browser):
     expect_call("channel_kind", 0, "microphone")
     browser.click("#save")
     expect_call("save_preset")
+
+
+@pytest.mark.parametrize("width,height", [(880, 515), (1280, 765), (1920, 1080)])
+def test_top_sound_names_keep_their_full_line_during_playback(qtbot, stage_browser, width, height):
+    view = StageView(CallbackRecorder().callbacks())
+    qtbot.addWidget(view.widget)
+    stored = make_stored_configuration()
+    panel = replace(stored.active, sound_buttons=(SoundButtonConfig("intro.mp3", "spongebob-fail"),) * 8)
+    view.render(replace(stored, active=panel))
+    view.widget.resize(width, height)
+    view.widget.show()
+    page = stage_browser(view.widget)
+    names = """[...document.querySelectorAll('.pad .sound-name')].slice(0, 2).map(name => {
+        const box = name.getBoundingClientRect();
+        const range = document.createRange();
+        range.selectNodeContents(name);
+        const text = range.getBoundingClientRect();
+        return [box.top, text.top - box.top, box.bottom - text.bottom];
+    })"""
+    before = page.evaluate(names)
+    bounds = page.evaluate("""[...document.querySelectorAll('.pad .sound-name')].slice(0, 2).map(name => {
+        const {left, top, right, bottom} = name.getBoundingClientRect();
+        return [left, top, right, bottom];
+    })""")
+
+    def painted_text_rows(background):
+        image = view.widget.grab().toImage()
+        scale = image.devicePixelRatio()
+        rows = []
+        for box in bounds:
+            left, top, right, bottom = (round(value * scale) for value in box)
+            if image.pixelColor(left + 1, top + 1).name() != background:
+                return []
+            rows.append([
+                sum(image.pixelColor(x, y).lightness() > 145 for x in range(left, right))
+                for y in range(top, bottom)
+            ])
+        return rows
+
+    qtbot.waitUntil(lambda: len(painted_text_rows("#212630")) == 2)
+    before_paint = painted_text_rows("#212630")
+    assert all(max(rows) > 10 for rows in before_paint)
+
+    view.set_playing_sounds({6, 1})
+    page.expect(".pad .playing-label", "el.hidden", False)
+    after = page.evaluate(names)
+    assert after == before
+    assert all(above >= 1 and below >= 1 for _, above, below in after)
+    def playback_text_is_painted():
+        painted = painted_text_rows("#283328")
+        return len(painted) == len(before_paint) and all(
+            actual > 0 for before_rows, playing_rows in zip(before_paint, painted)
+            for expected, actual in zip(before_rows, playing_rows) if expected > 5
+        )
+    qtbot.waitUntil(playback_text_is_painted)
 
 
 def test_stage_layout_and_external_state(qtbot, stage_browser):
