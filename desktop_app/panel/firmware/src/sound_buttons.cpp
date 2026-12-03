@@ -3,6 +3,8 @@
 #include <Adafruit_NeoPixel.h>
 #include <string.h>
 
+#include "fader_position.h"
+
 namespace {
 
 constexpr uint8_t row_pins[] = {10, 9, 5, 4}; // {8, 7, 6, 3};
@@ -20,7 +22,6 @@ constexpr unsigned long debounce_ms = 25;
 constexpr uint8_t fader_pins[] = {A0, A1, A2, A3};
 constexpr unsigned long fader_interval_ms = 5;
 constexpr uint8_t fader_sample_count = 8;
-constexpr int fader_threshold = 11;
 constexpr char hello[] = "HELLO DJ_POLTORASHKA 1";
 constexpr uint8_t max_line_length = 192;
 constexpr uint8_t led_data_pin = 2;
@@ -141,11 +142,9 @@ bool scan_faders(bool initial) {
     for (const int reading : samples) {
       sum += reading;
     }
-    const int value = sum / fader_sample_count;
-    const int previous = fader_values[index];
-    if (initial || abs(value - previous) >= fader_threshold
-        || (value != previous && (value == 0 || value == 1023))) {
-      fader_values[index] = value;
+    const int position = fader_position(sum / fader_sample_count);
+    if (initial || position != fader_values[index]) {
+      fader_values[index] = position;
       changed = true;
     }
   }
