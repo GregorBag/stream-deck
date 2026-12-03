@@ -472,6 +472,70 @@ def test_small_volume_rounding_after_write_is_not_external_change() -> None:
     assert backend.writes == []
 
 
+@pytest.mark.parametrize("mute_at_zero", (False, True))
+def test_zero_master_volume_does_not_adopt_delayed_device_mute(mute_at_zero: bool) -> None:
+    target = AudioTarget("master")
+    backend = FakeAudioBackend()
+    backend.snapshots[target] = AudioTargetSnapshot((make_member("speakers", 0.5),))
+    service = AudioService(backend)
+    service.adopt_configuration(make_panel(MixerChannelConfig("master", 0.5, False)))
+    service.poll()
+
+    service.apply_configuration(make_panel(MixerChannelConfig("master", 0.0, False)))
+    service.poll()
+    backend.snapshots[target] = AudioTargetSnapshot((make_member("speakers", 0.0, True),))
+    for _ in range(2):
+        update = service.poll()[0]
+        assert (update.volume, update.muted, update.externally_changed) == (0.0, False, False)
+    assert backend.writes == [(target, 0.0, False)]
+
+    service.apply_configuration(make_panel(MixerChannelConfig("master", 0.0, mute_at_zero)))
+    assert service.poll()[0].muted is mute_at_zero
+    service.apply_configuration(make_panel(MixerChannelConfig("master", 0.2, mute_at_zero)))
+    assert service.poll()[0].muted is mute_at_zero
+    assert backend.writes[-1] == (target, 0.2, mute_at_zero)
+
+    if mute_at_zero:
+        backend.snapshots[target] = AudioTargetSnapshot((make_member("speakers", 0.2, False),))
+        update = service.poll()[0]
+        assert (update.volume, update.muted, update.externally_changed) == (0.2, True, False)
+        assert backend.writes[-2:] == [(target, 0.2, True), (target, 0.2, True)]
+
+    backend.snapshots[target] = AudioTargetSnapshot((make_member("speakers", 0.2, not mute_at_zero),))
+    update = service.poll()[0]
+    assert (update.volume, update.muted, update.externally_changed) == (0.2, not mute_at_zero, True)
+
+
+def test_startup_keeps_saved_unmuted_master_at_zero() -> None:
+    target = AudioTarget("master")
+    backend = FakeAudioBackend()
+    backend.snapshots[target] = AudioTargetSnapshot((make_member("speakers", 0.0, True),))
+    service = AudioService(backend)
+    service.adopt_configuration(make_panel(MixerChannelConfig("master", 0.0, False)))
+
+    update = service.poll()[0]
+
+    assert (update.volume, update.muted) == (0.0, False)
+    assert backend.writes == []
+
+
+def test_master_syncs_external_unmute_after_leaving_zero(monkeypatch) -> None:
+    target = AudioTarget("master")
+    backend = FakeAudioBackend()
+    backend.snapshots[target] = AudioTargetSnapshot((make_member("speakers", 0.0, True),))
+    service = AudioService(backend)
+    service.adopt_configuration(make_panel(MixerChannelConfig("master", 0.0, True)))
+    service.poll()
+    monkeypatch.setattr("application.audio.service.monotonic", lambda: 10.0)
+    service.apply_configuration(make_panel(MixerChannelConfig("master", 0.2, True)))
+    assert service.poll()[0].muted
+
+    monkeypatch.setattr("application.audio.service.monotonic", lambda: 12.0)
+    backend.snapshots[target] = AudioTargetSnapshot((make_member("speakers", 0.2, False),))
+    update = service.poll()[0]
+    assert (update.volume, update.muted, update.externally_changed) == (0.2, False, True)
+
+
 def test_default_endpoint_change_applies_saved_state_to_new_device() -> None:
     target = AudioTarget("master")
     backend = FakeAudioBackend()

@@ -1,6 +1,7 @@
 """Согласование активной конфигурации с фактическим состоянием аудиоцелей."""
 
 from dataclasses import replace
+from time import monotonic
 from typing import Protocol
 
 from application.audio.models import (
@@ -16,6 +17,7 @@ from application.configuration.models import (
 
 
 _VOLUME_TOLERANCE = 0.005
+_MASTER_MUTE_RESTORE_WINDOW = 1.0
 
 
 class AudioBackend(Protocol):
@@ -64,6 +66,7 @@ class AudioService:
         self._pending_apply: set[AudioTarget] = set()
         self._pending_adopt: set[AudioTarget] = set()
         self._pending_passive_adopt: set[AudioTarget] = set()
+        self._master_mute_restore: tuple[str, float] | None = None
 
     def apply_configuration(self, panel: PanelConfiguration) -> None:
         self._set_configuration(panel)
@@ -149,6 +152,8 @@ class AudioService:
 
         removed_targets = set(self._desired) - targets
         for target in removed_targets:
+            if target.target_kind == "master":
+                self._master_mute_restore = None
             self._desired.pop(target, None)
             self._members.pop(target, None)
             self._pending_apply.discard(target)
@@ -189,6 +194,13 @@ class AudioService:
             )
 
         members = {member.member_id: member for member in snapshot.members}
+        if target.target_kind == "master" and self._desired[target] == (0.0, False):
+            # Some output devices report mute after settling at zero volume.
+            # Keep the requested mute while the endpoint remains at that volume.
+            members = {
+                member_id: replace(member, muted=False) if member.volume == 0.0 else member
+                for member_id, member in members.items()
+            }
         previous = self._members.get(target, {})
         display_name = self._display_name(members)
 
@@ -234,8 +246,27 @@ class AudioService:
             )
 
         new_member_ids = set(members) - set(previous)
+        desired = self._desired[target]
+        if target.target_kind == "master" and len(members) == 1:
+            member = next(iter(members.values()))
+            volume, muted = desired
+            now = monotonic()
+            if self._master_mute_restore is not None:
+                member_id, deadline = self._master_mute_restore
+                volume_matches = abs(member.volume - volume) <= _VOLUME_TOLERANCE
+                if member.member_id != member_id or now >= deadline or not muted or volume == 0.0:
+                    self._master_mute_restore = None
+                elif not volume_matches and member.volume > 0.0 and target not in self._pending_apply:
+                    self._master_mute_restore = None
+                elif volume_matches and member.volume > 0.0 and not member.muted:
+                    self._master_mute_restore = None
+                    self._pending_apply.add(target)
+
+            # A device can clear mute asynchronously when leaving zero volume.
+            if target in self._pending_apply and volume > 0.0 and muted and member.volume == 0.0:
+                self._master_mute_restore = (member.member_id, now + _MASTER_MUTE_RESTORE_WINDOW)
+
         if target in self._pending_apply or new_member_ids:
-            desired = self._desired[target]
             self._backend.write_target(target, *desired)
             self._pending_apply.discard(target)
             members = self._normalized_members(members, *desired)
@@ -273,7 +304,6 @@ class AudioService:
                 target,
             )
 
-        desired = self._desired[target]
         self._members[target] = members
         return ChannelAudioUpdate(
             channel_index,
