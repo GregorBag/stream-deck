@@ -38,7 +38,7 @@ public:
   }
 
   bool update(int normalized) {
-    constexpr int confirmation_scans = 10;
+    constexpr int confirmation_scans = 4;
     const int candidate = fader_position_with_hysteresis(normalized, position_);
     if (candidate > position_) {
       pending_scans_ = pending_scans_ > 0 ? pending_scans_ + 1 : 1;

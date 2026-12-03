@@ -8,38 +8,39 @@ int position_percent(int position) {
 }
 
 void check_position_confirmation() {
+  constexpr int scans_before_confirmation = 3;
   FaderPositionFilter fader;
   fader.reset(1005);
   assert(position_percent(fader.position()) == 99);
 
   for (int attempt = 0; attempt < 4; ++attempt) {
-    for (int scan = 0; scan < 9; ++scan) {
+    for (int scan = 0; scan < scans_before_confirmation; ++scan) {
       assert(!fader.update(1011));
     }
     assert(!fader.update(1006));
   }
   assert(position_percent(fader.position()) == 99);
 
-  for (int scan = 0; scan < 9; ++scan) {
+  for (int scan = 0; scan < scans_before_confirmation; ++scan) {
     assert(!fader.update(1011));
   }
   assert(fader.update(1011));
   assert(fader.position() == 1023);
 
-  for (int scan = 0; scan < 9; ++scan) {
+  for (int scan = 0; scan < scans_before_confirmation; ++scan) {
     assert(!fader.update(1002));
   }
   fader.reset(1023);
-  for (int scan = 0; scan < 9; ++scan) {
+  for (int scan = 0; scan < scans_before_confirmation; ++scan) {
     assert(!fader.update(1002));
   }
   assert(fader.update(1002));
   assert(position_percent(fader.position()) == 99);
 
-  for (int scan = 0; scan < 9; ++scan) {
+  for (int scan = 0; scan < scans_before_confirmation; ++scan) {
     assert(!fader.update(1011));
   }
-  for (int scan = 0; scan < 9; ++scan) {
+  for (int scan = 0; scan < scans_before_confirmation; ++scan) {
     assert(!fader.update(990));
   }
   assert(fader.update(990));
