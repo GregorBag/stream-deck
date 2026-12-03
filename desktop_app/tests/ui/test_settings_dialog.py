@@ -182,31 +182,24 @@ def test_lighting_save_and_palette(qtbot, stage_browser, tmp_path, monkeypatch, 
     assert not errors
 
 
-def test_settings_hover_at_bottom_keeps_labels_still(qtbot, stage_browser, tmp_path):
+@pytest.mark.parametrize("width,height", [(880, 515), (1280, 564)])
+def test_settings_hover_at_bottom_keeps_labels_still(qtbot, stage_browser, tmp_path, width, height):
     from PySide6.QtCore import QEvent, QPointF, Qt
     from PySide6.QtGui import QMouseEvent
     from PySide6.QtWidgets import QApplication
+    from panel.host.connection import PanelConnectionStatus
     dialog, *_ = make_lighting_dialog(qtbot, tmp_path)
-    dialog.widget.resize(880, 515)
+    dialog.set_panel_connection_status(PanelConnectionStatus("connected", "COM5", "Панель подключена"))
+    dialog.widget.resize(width, height)
     page = stage_browser(dialog.widget)
-    assert page.evaluate("""(() => {
-        const page = document.scrollingElement;
-        const content = document.querySelector('main');
-        const currentHeight = page.scrollHeight;
-        const contentHeight = content.getBoundingClientRect().height;
-        content.style.paddingBottom = '16px';
-        const oldHeight = page.scrollHeight;
-        const oldContentHeight = content.getBoundingClientRect().height;
-        content.style.removeProperty('padding-bottom');
-        window.scrollTo(0, page.scrollHeight);
-        return oldHeight > currentHeight && Math.abs(oldContentHeight - contentHeight - 2) < 0.1;
-    })()""")
+    page.element("body", "el.scrollTop = el.scrollHeight")
+    page.expect("body", "Math.abs(el.scrollHeight - el.clientHeight - el.scrollTop) <= 1", True)
     page.expect("header", "el.getBoundingClientRect().bottom < 0", True)
     page.expect("#autostart", "el.getBoundingClientRect().bottom <= innerHeight", True)
-    geometry = """[window.scrollY, ...Array.from(document.querySelectorAll('#palette button, #palette h4'),
+    geometry = """[document.body.scrollTop, ...Array.from(document.querySelectorAll('#palette button, #palette h4, #calibration-action'),
         el => { const r = el.getBoundingClientRect(); return [r.x, r.y, r.width, r.height] })]"""
     before = page.evaluate(geometry)
-    for selector in ("#perimeter", "#preset_empty", "#perimeter"):
+    for selector in ("#perimeter", "#preset_empty", "#calibration-action"):
         x, y = page.element(selector, "{ const r = el.getBoundingClientRect(); return [r.x+r.width/2, r.y+r.height/2] }")
         target = dialog.widget.focusProxy()
         position = QPointF(x, y)
@@ -216,6 +209,17 @@ def test_settings_hover_at_bottom_keeps_labels_still(qtbot, stage_browser, tmp_p
         ))
         page.expect(selector, "el.matches(':hover')", True)
         assert page.evaluate(geometry) == before
+
+    x, top = page.element("#calibration-action", """{
+        const rect = el.getBoundingClientRect();
+        return [rect.left + rect.width / 2, rect.top];
+    }""")
+    def top_border_is_painted():
+        image = dialog.widget.grab().toImage()
+        scale = image.devicePixelRatio()
+        return any(image.pixelColor(round(x * scale), round(top * scale) + dy).name() == "#a9e95a"
+                   for dy in (-1, 0, 1))
+    qtbot.waitUntil(top_border_is_painted)
 
 
 def test_failed_color_autosave_preserves_saved_swatch(qtbot, tmp_path, stage_browser, monkeypatch):
