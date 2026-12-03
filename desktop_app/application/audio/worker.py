@@ -44,6 +44,9 @@ class CoordinatorAudioService(Protocol):
     def poll(self) -> tuple[ChannelAudioUpdate, ...]:
         ...
 
+    def close(self) -> None:
+        ...
+
 
 class _AudioWorker(QObject):
     updates_ready = Signal(object)
@@ -111,6 +114,7 @@ class _AudioWorker(QObject):
             self._timer.stop()
             self._timer = None
         if self._thread_initialized:
+            self._run_command(self._service.close)
             self._uninitialize_thread()
             self._thread_initialized = False
         QThread.currentThread().quit()

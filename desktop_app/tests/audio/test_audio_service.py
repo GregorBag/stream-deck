@@ -1,10 +1,12 @@
 from dataclasses import FrozenInstanceError, replace
+from functools import partial
 
 import pytest
 
 from application.audio.models import (
     AudioMemberState,
     AudioTarget,
+    AudioTargetAccess,
     AudioTargetSnapshot,
     ChannelAudioUpdate,
 )
@@ -20,14 +22,19 @@ class FakeAudioBackend:
     def __init__(self) -> None:
         self.snapshots: dict[AudioTarget, AudioTargetSnapshot] = {}
         self.read_errors: dict[AudioTarget, OSError] = {}
+        self.reads: list[AudioTarget] = []
         self.writes: list[tuple[AudioTarget, float, bool]] = []
 
-    def read_target(self, target: AudioTarget) -> AudioTargetSnapshot:
+    def open_target(self, target: AudioTarget) -> AudioTargetAccess:
+        self.reads.append(target)
         if target in self.read_errors:
             raise self.read_errors[target]
-        return self.snapshots.get(target, AudioTargetSnapshot(()))
+        return AudioTargetAccess(
+            self.snapshots.get(target, AudioTargetSnapshot(())),
+            partial(self._write_target, target),
+        )
 
-    def write_target(
+    def _write_target(
         self,
         target: AudioTarget,
         volume: float,
@@ -157,6 +164,34 @@ def test_apply_configuration_writes_saved_state_to_available_target() -> None:
     assert updates == (
         ChannelAudioUpdate(0, 0.8, True, "active", "Устройство", False),
     )
+
+
+def test_volume_change_writes_only_the_changed_application_before_polling() -> None:
+    master = AudioTarget("master")
+    browser = AudioTarget("application", r"C:\Apps\Browser.exe")
+    backend = FakeAudioBackend()
+    backend.snapshots[master] = AudioTargetSnapshot((make_member("speakers", 0.5),))
+    backend.snapshots[browser] = AudioTargetSnapshot((make_member("browser", 0.5),))
+    service = AudioService(backend)
+    master_channel = MixerChannelConfig("master", 0.5, False)
+    browser_channel = MixerChannelConfig(
+        "application", 0.5, False, application_path=browser.application_path,
+    )
+    service.adopt_configuration(make_panel(master_channel, browser_channel))
+    service.poll()
+    backend.reads.clear()
+
+    panel = make_panel(master_channel, replace(browser_channel, volume=0.25))
+    service.apply_configuration(panel)
+    service.apply_configuration(panel)
+
+    assert backend.reads == []
+    assert backend.writes == [(browser, 0.25, False)]
+
+    browser_update = service.poll()[1]
+    assert browser_update.volume == 0.25
+    assert not browser_update.externally_changed
+    assert backend.writes == [(browser, 0.25, False)]
 
 
 def test_adopt_channel_uses_actual_state_without_overwriting_it() -> None:

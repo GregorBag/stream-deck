@@ -1,10 +1,12 @@
 """Адаптер Windows Core Audio на основе Pycaw."""
 
+from functools import partial
 from pathlib import PureWindowsPath
 
 from application.audio.models import (
     AudioMemberState,
     AudioTarget,
+    AudioTargetAccess,
     AudioTargetSnapshot,
 )
 from application.configuration.models import normalize_executable_path
@@ -25,42 +27,35 @@ class WindowsAudioBackend:
         self._audio_utilities = audio_utilities
         self._recoverable_errors = recoverable_errors or (OSError,)
 
-    def read_target(self, target: AudioTarget) -> AudioTargetSnapshot:
+    def open_target(self, target: AudioTarget) -> AudioTargetAccess:
         try:
             if target.target_kind == "application":
-                return self._read_application(target)
+                return self._open_application(target)
             device = self._get_endpoint(target)
             if device is None:
-                return AudioTargetSnapshot(())
+                return AudioTargetAccess(AudioTargetSnapshot(()), lambda volume, muted: None)
             volume = device.EndpointVolume
             name = device.FriendlyName or self._endpoint_fallback_name(target)
-            return AudioTargetSnapshot(
-                (
-                    AudioMemberState(
-                        str(device.id),
-                        float(volume.GetMasterVolumeLevelScalar()),
-                        bool(volume.GetMute()),
-                        name,
-                    ),
-                )
+            member = AudioMemberState(
+                str(device.id),
+                float(volume.GetMasterVolumeLevelScalar()),
+                bool(volume.GetMute()),
+                name,
+            )
+            return AudioTargetAccess(
+                AudioTargetSnapshot((member,)),
+                partial(self._write_endpoint, volume),
             )
         except self._recoverable_errors as error:
             raise OSError("Не удалось прочитать состояние аудиоцели") from error
 
-    def write_target(
+    def _write_endpoint(
         self,
-        target: AudioTarget,
+        endpoint_volume,
         volume: float,
         muted: bool,
     ) -> None:
         try:
-            if target.target_kind == "application":
-                self._write_application(target, volume, muted)
-                return
-            device = self._get_endpoint(target)
-            if device is None:
-                return
-            endpoint_volume = device.EndpointVolume
             endpoint_volume.SetMasterVolumeLevelScalar(volume, None)
             endpoint_volume.SetMute(muted, None)
         except self._recoverable_errors as error:
@@ -74,8 +69,10 @@ class WindowsAudioBackend:
             return None
         return self._audio_utilities.CreateDevice(raw_microphone)
 
-    def _read_application(self, target: AudioTarget) -> AudioTargetSnapshot:
+    def _open_application(self, target: AudioTarget) -> AudioTargetAccess:
         members: list[AudioMemberState] = []
+        controls: list[object] = []
+        name = PureWindowsPath(target.application_path or "").stem
         for session in self._matching_sessions(target):
             try:
                 session_volume = session.SimpleAudioVolume
@@ -84,27 +81,33 @@ class WindowsAudioBackend:
                         str(session.InstanceIdentifier),
                         float(session_volume.GetMasterVolume()),
                         bool(session_volume.GetMute()),
-                        PureWindowsPath(target.application_path or "").stem,
+                        name,
                     )
                 )
+                controls.append(session_volume)
             except self._recoverable_errors:
                 continue
         members.sort(key=lambda member: member.member_id)
-        return AudioTargetSnapshot(tuple(members))
+        return AudioTargetAccess(
+            AudioTargetSnapshot(tuple(members)),
+            partial(self._write_application, tuple(controls)),
+        )
 
     def _write_application(
         self,
-        target: AudioTarget,
+        controls: tuple[object, ...],
         volume: float,
         muted: bool,
     ) -> None:
-        for session in self._matching_sessions(target):
+        write_failed = False
+        for session_volume in controls:
             try:
-                session_volume = session.SimpleAudioVolume
                 session_volume.SetMasterVolume(volume, None)
                 session_volume.SetMute(muted, None)
             except self._recoverable_errors:
-                continue
+                write_failed = True
+        if write_failed:
+            raise OSError("Не удалось изменить состояние аудиосессии")
 
     def _matching_sessions(self, target: AudioTarget) -> tuple[object, ...]:
         matching_sessions: list[object] = []

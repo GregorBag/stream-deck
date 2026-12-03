@@ -31,6 +31,7 @@ class FakeAudioService:
         self.adopt_configuration_calls: list[PanelConfiguration] = []
         self.adopt_calls: list[tuple[PanelConfiguration, int, QThread]] = []
         self.poll_threads: list[QThread] = []
+        self.close_action: Callable[[], None] = lambda: None
         self.poll_action: Callable[[], tuple[object, ...]] = lambda: ()
 
     def apply_configuration(self, panel: PanelConfiguration) -> None:
@@ -49,6 +50,9 @@ class FakeAudioService:
     def poll(self) -> tuple[object, ...]:
         self.poll_threads.append(QThread.currentThread())
         return self.poll_action()
+
+    def close(self) -> None:
+        self.close_action()
 
 
 def make_test_coordinator(service, on_updates, on_error) -> AudioCoordinator:
@@ -104,12 +108,19 @@ def test_coordinator_initializes_com_inside_worker_thread(qtbot: QtBot) -> None:
     service = FakeAudioService()
     initialized: list[QThread] = []
     uninitialized: list[QThread] = []
+    closed: list[QThread] = []
+    service.close_action = lambda: closed.append(QThread.currentThread())
+
+    def uninitialize() -> None:
+        if closed:
+            uninitialized.append(QThread.currentThread())
+
     coordinator = AudioCoordinator(
         service,
         lambda updates: None,
         lambda error: None,
         initialize_thread=lambda: initialized.append(QThread.currentThread()),
-        uninitialize_thread=lambda: uninitialized.append(QThread.currentThread()),
+        uninitialize_thread=uninitialize,
     )
 
     coordinator.start(make_panel())
@@ -117,6 +128,7 @@ def test_coordinator_initializes_com_inside_worker_thread(qtbot: QtBot) -> None:
     coordinator.close()
 
     assert initialized[0] is not QThread.currentThread()
+    assert closed == initialized
     assert uninitialized == initialized
 
 

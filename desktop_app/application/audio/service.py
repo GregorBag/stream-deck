@@ -1,5 +1,6 @@
 """Согласование активной конфигурации с фактическим состоянием аудиоцелей."""
 
+from collections.abc import Callable
 from dataclasses import replace
 from time import monotonic
 from typing import Protocol
@@ -7,6 +8,7 @@ from typing import Protocol
 from application.audio.models import (
     AudioMemberState,
     AudioTarget,
+    AudioTargetAccess,
     AudioTargetSnapshot,
     ChannelAudioUpdate,
 )
@@ -23,15 +25,7 @@ _MASTER_MUTE_RESTORE_WINDOW = 1.0
 class AudioBackend(Protocol):
     """Минимальный интерфейс доступа к операционной аудиосистеме."""
 
-    def read_target(self, target: AudioTarget) -> AudioTargetSnapshot:
-        ...
-
-    def write_target(
-        self,
-        target: AudioTarget,
-        volume: float,
-        muted: bool,
-    ) -> None:
+    def open_target(self, target: AudioTarget) -> AudioTargetAccess:
         ...
 
 
@@ -43,16 +37,10 @@ class UnavailableAudioBackend:
             raise ValueError("Описание недоступности не должно быть пустым")
         self._message = message.strip()
 
-    def read_target(self, target: AudioTarget) -> AudioTargetSnapshot:
-        return AudioTargetSnapshot((), self._message)
-
-    def write_target(
-        self,
-        target: AudioTarget,
-        volume: float,
-        muted: bool,
-    ) -> None:
-        return None
+    def open_target(self, target: AudioTarget) -> AudioTargetAccess:
+        return AudioTargetAccess(
+            AudioTargetSnapshot((), self._message), lambda volume, muted: None
+        )
 
 
 class AudioService:
@@ -63,13 +51,17 @@ class AudioService:
         self._panel: PanelConfiguration | None = None
         self._desired: dict[AudioTarget, tuple[float, bool]] = {}
         self._members: dict[AudioTarget, dict[str, AudioMemberState]] = {}
+        self._application_writers: dict[AudioTarget, Callable[[float, bool], None]] = {}
         self._pending_apply: set[AudioTarget] = set()
         self._pending_adopt: set[AudioTarget] = set()
         self._pending_passive_adopt: set[AudioTarget] = set()
         self._master_mute_restore: tuple[str, float] | None = None
 
     def apply_configuration(self, panel: PanelConfiguration) -> None:
-        self._set_configuration(panel)
+        changed_targets = self._set_configuration(panel)
+        self._sync_targets(
+            changed_targets - self._pending_adopt - self._pending_passive_adopt
+        )
 
     def adopt_configuration(self, panel: PanelConfiguration) -> None:
         self._set_configuration(panel)
@@ -100,46 +92,67 @@ class AudioService:
         self._pending_adopt.add(target)
 
     def poll(self) -> tuple[ChannelAudioUpdate, ...]:
+        return self._sync_targets()
+
+    def close(self) -> None:
+        self._application_writers.clear()
+
+    def _sync_targets(
+        self, targets: set[AudioTarget] | None = None,
+    ) -> tuple[ChannelAudioUpdate, ...]:
         if self._panel is None:
             return ()
 
         updates: list[ChannelAudioUpdate] = []
-        snapshots: dict[AudioTarget, AudioTargetSnapshot | Exception] = {}
         for channel_index, channel in enumerate(self._panel.channels):
             target = AudioTarget.for_channel(channel)
-            if target is None:
+            if target is None or (targets is not None and target not in targets):
+                continue
+            if targets is not None and self._apply_cached(target):
                 continue
 
-            if target not in snapshots:
-                try:
-                    snapshots[target] = self._backend.read_target(target)
-                except OSError as error:
-                    snapshots[target] = error
-            snapshot = snapshots[target]
-            if isinstance(snapshot, Exception):
-                updates.append(
-                    self._unavailable_update(channel_index, channel, target)
-                )
-                continue
-
+            self._application_writers.pop(target, None)
             try:
-                updates.append(
-                    self._reconcile_target(
-                        channel_index,
-                        channel,
-                        target,
-                        snapshot,
-                    )
+                access = self._backend.open_target(target)
+                update = self._reconcile_target(
+                    channel_index,
+                    channel,
+                    target,
+                    access,
                 )
             except OSError:
-                updates.append(
-                    self._unavailable_update(channel_index, channel, target)
-                )
+                update = self._unavailable_update(channel_index, channel, target)
+            else:
+                if target.target_kind == "application" and update.availability == "active":
+                    self._application_writers[target] = access.write
+            updates.append(update)
 
         return tuple(updates)
 
-    def _set_configuration(self, panel: PanelConfiguration) -> None:
+    def _apply_cached(self, target: AudioTarget) -> bool:
+        write = self._application_writers.get(target)
+        if write is None:
+            return False
+        try:
+            self._write_desired(target, self._members[target], write)
+        except OSError:
+            return False
+        return True
+
+    def _write_desired(
+        self,
+        target: AudioTarget,
+        members: dict[str, AudioMemberState],
+        write: Callable[[float, bool], None],
+    ) -> None:
+        desired = self._desired[target]
+        write(*desired)
+        self._pending_apply.discard(target)
+        self._members[target] = self._normalized_members(members, *desired)
+
+    def _set_configuration(self, panel: PanelConfiguration) -> set[AudioTarget]:
         targets: set[AudioTarget] = set()
+        changed_targets: set[AudioTarget] = set()
         for channel in panel.channels:
             target = AudioTarget.for_channel(channel)
             if target is None:
@@ -147,8 +160,9 @@ class AudioService:
             targets.add(target)
             desired = (channel.volume, channel.muted)
             if self._desired.get(target) != desired:
-                self._pending_apply.add(target)
+                changed_targets.add(target)
             self._desired[target] = desired
+        self._pending_apply.update(changed_targets)
 
         removed_targets = set(self._desired) - targets
         for target in removed_targets:
@@ -156,18 +170,21 @@ class AudioService:
                 self._master_mute_restore = None
             self._desired.pop(target, None)
             self._members.pop(target, None)
+            self._application_writers.pop(target, None)
             self._pending_apply.discard(target)
             self._pending_adopt.discard(target)
             self._pending_passive_adopt.discard(target)
         self._panel = panel
+        return changed_targets
 
     def _reconcile_target(
         self,
         channel_index: int,
         channel: MixerChannelConfig,
         target: AudioTarget,
-        snapshot: AudioTargetSnapshot,
+        access: AudioTargetAccess,
     ) -> ChannelAudioUpdate:
+        snapshot = access.snapshot
         if snapshot.error is not None:
             return self._unavailable_update(channel_index, channel, target)
         if not snapshot.members:
@@ -232,7 +249,7 @@ class AudioService:
                 not self._matches(member, *desired)
                 for member in members.values()
             ):
-                self._backend.write_target(target, *desired)
+                access.write(*desired)
                 members = self._normalized_members(members, *desired)
             self._members[target] = members
             return ChannelAudioUpdate(
@@ -267,10 +284,7 @@ class AudioService:
                 self._master_mute_restore = (member.member_id, now + _MASTER_MUTE_RESTORE_WINDOW)
 
         if target in self._pending_apply or new_member_ids:
-            self._backend.write_target(target, *desired)
-            self._pending_apply.discard(target)
-            members = self._normalized_members(members, *desired)
-            self._members[target] = members
+            self._write_desired(target, members, access.write)
             return ChannelAudioUpdate(
                 channel_index,
                 desired[0],
@@ -291,7 +305,7 @@ class AudioService:
             selected = sorted(changed_members, key=lambda member: member.member_id)[-1]
             desired = (selected.volume, selected.muted)
             self._desired[target] = desired
-            self._backend.write_target(target, *desired)
+            access.write(*desired)
             members = self._normalized_members(members, *desired)
             self._members[target] = members
             return ChannelAudioUpdate(

@@ -1,5 +1,6 @@
 """Неизменяемые типы аудиосистемы."""
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
 import math
 from typing import Literal
@@ -91,6 +92,14 @@ class AudioTargetSnapshot:
                 raise ValueError("Описание ошибки не должно быть пустым")
             object.__setattr__(self, "error", self.error.strip())
         object.__setattr__(self, "members", members)
+
+
+@dataclass(frozen=True)
+class AudioTargetAccess:
+    """Снимок и запись в соответствующие аудиосессии или устройство."""
+
+    snapshot: AudioTargetSnapshot
+    write: Callable[[float, bool], None]
 
 
 @dataclass(frozen=True)

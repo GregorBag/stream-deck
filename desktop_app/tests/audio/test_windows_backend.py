@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 import pytest
 
 from application.audio.models import (
@@ -5,7 +7,10 @@ from application.audio.models import (
     AudioTarget,
     AudioTargetSnapshot,
 )
+from application.audio.service import AudioService
 from application.audio.windows_backend import WindowsAudioBackend
+from application.configuration.defaults import create_default_stored_configuration
+from application.configuration.models import MixerChannelConfig, PanelConfiguration
 
 
 class RecoverableAudioError(Exception):
@@ -47,6 +52,7 @@ class FakeSimpleAudioVolume:
     def __init__(self, volume: float, muted: bool):
         self.volume = volume
         self.muted = muted
+        self.write_error: Exception | None = None
 
     def GetMasterVolume(self) -> float:
         return self.volume
@@ -55,6 +61,8 @@ class FakeSimpleAudioVolume:
         return self.muted
 
     def SetMasterVolume(self, volume: float, context) -> None:
+        if self.write_error is not None:
+            raise self.write_error
         self.volume = volume
 
     def SetMute(self, muted: bool, context) -> None:
@@ -104,6 +112,7 @@ class FakeAudioUtilities:
         self.raw_microphone = object()
         self.microphone: FakeDevice | None = None
         self.sessions: list[FakeSession] = []
+        self.session_enumerations = 0
         self.created_devices: list[object] = []
 
     def GetSpeakers(self) -> FakeDevice | None:
@@ -117,6 +126,7 @@ class FakeAudioUtilities:
         return self.microphone
 
     def GetAllSessions(self) -> list[FakeSession]:
+        self.session_enumerations += 1
         return self.sessions
 
 
@@ -148,7 +158,7 @@ def test_read_endpoint_returns_default_device_state(
     )
     backend = make_backend(utilities)
 
-    snapshot = backend.read_target(target)
+    snapshot = backend.open_target(target).snapshot
 
     assert snapshot == AudioTargetSnapshot(
         (AudioMemberState(expected_id, 0.65, True, expected_name),)
@@ -173,7 +183,7 @@ def test_write_endpoint_sets_scalar_volume_and_mute(
     setattr(utilities, device_attribute, device)
     backend = make_backend(utilities)
 
-    backend.write_target(target, 0.8, True)
+    backend.open_target(target).write(0.8, True)
 
     assert device.EndpointVolume.volume == 0.8
     assert device.EndpointVolume.muted
@@ -203,9 +213,9 @@ def test_read_application_groups_all_matching_executable_sessions() -> None:
     ]
     backend = make_backend(utilities)
 
-    snapshot = backend.read_target(
+    snapshot = backend.open_target(
         AudioTarget("application", r"C:\Apps\Player.exe")
-    )
+    ).snapshot
 
     assert snapshot.members == (
         AudioMemberState("session-a", 0.4, False, "player"),
@@ -228,11 +238,8 @@ def test_write_application_updates_every_matching_session() -> None:
     utilities.sessions = [*matching, other]
     backend = make_backend(utilities)
 
-    backend.write_target(
-        AudioTarget("application", r"C:\Apps\Player.exe"),
-        0.9,
-        True,
-    )
+    target = AudioTarget("application", r"C:\Apps\Player.exe")
+    backend.open_target(target).write(0.9, True)
 
     assert all(
         session._simple_audio_volume.volume == 0.9
@@ -241,6 +248,57 @@ def test_write_application_updates_every_matching_session() -> None:
     )
     assert other._simple_audio_volume.volume == 0.4
     assert not other._simple_audio_volume.muted
+
+
+def browser_panel(volume: float) -> PanelConfiguration:
+    default_panel = create_default_stored_configuration().active
+    browser = MixerChannelConfig(
+        "application", volume, False, application_path=r"C:\Apps\Browser.exe",
+    )
+    return replace(default_panel, channels=(browser, *default_panel.channels[1:]))
+
+
+def test_service_reuses_application_sessions_until_next_poll() -> None:
+    utilities = FakeAudioUtilities()
+    process = FakeProcess(r"C:\Apps\Browser.exe")
+    original = FakeSession("original", process, 0.1, False)
+    utilities.sessions = [original]
+    service = AudioService(make_backend(utilities))
+
+    service.apply_configuration(browser_panel(0.4))
+    service.apply_configuration(browser_panel(0.6))
+    assert utilities.session_enumerations == 1
+    assert original.SimpleAudioVolume.volume == 0.6
+
+    replacement = FakeSession("replacement", process, 0.2, False)
+    utilities.sessions = [replacement]
+    service.poll()
+    assert replacement.SimpleAudioVolume.volume == 0.6
+
+    service.apply_configuration(browser_panel(0.7))
+
+    assert utilities.session_enumerations == 2
+    assert replacement.SimpleAudioVolume.volume == 0.7
+    assert original.SimpleAudioVolume.volume == 0.6
+
+
+def test_invalid_cached_session_is_refreshed_during_volume_change() -> None:
+    utilities = FakeAudioUtilities()
+    process = FakeProcess(r"C:\Apps\Browser.exe")
+    original = FakeSession("original", process, 0.1, False)
+    utilities.sessions = [original]
+    service = AudioService(make_backend(utilities))
+    service.apply_configuration(browser_panel(0.4))
+
+    original.SimpleAudioVolume.write_error = RecoverableAudioError("Device invalidated")
+    replacement = FakeSession("replacement", process, 0.2, False)
+    utilities.sessions = [replacement]
+    service.apply_configuration(browser_panel(0.7))
+    service.apply_configuration(browser_panel(0.8))
+
+    assert utilities.session_enumerations == 2
+    assert replacement.SimpleAudioVolume.volume == 0.8
+    assert original.SimpleAudioVolume.volume == 0.4
 
 
 @pytest.mark.parametrize(
@@ -281,9 +339,9 @@ def test_broken_session_is_skipped_without_hiding_valid_session(
     utilities.sessions = [broken_session, valid]
     backend = make_backend(utilities)
 
-    snapshot = backend.read_target(
+    snapshot = backend.open_target(
         AudioTarget("application", r"C:\Apps\Player.exe")
-    )
+    ).snapshot
 
     assert snapshot.members == (
         AudioMemberState("valid", 0.6, False, "player"),
@@ -295,4 +353,4 @@ def test_missing_default_endpoint_returns_empty_snapshot() -> None:
     utilities.speakers = None
     backend = make_backend(utilities)
 
-    assert backend.read_target(AudioTarget("master")) == AudioTargetSnapshot(())
+    assert backend.open_target(AudioTarget("master")).snapshot == AudioTargetSnapshot(())

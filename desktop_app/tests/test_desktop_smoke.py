@@ -7,16 +7,13 @@ from PySide6.QtWidgets import QFileDialog, QComboBox, QDialog, QFrame, QSlider, 
 from pytestqt.qtbot import QtBot
 
 import application.bootstrap as bootstrap
-from application.audio.models import AudioTargetSnapshot
+from application.audio.models import AudioTargetAccess, AudioTargetSnapshot
 from application.audio.routing_models import AudioDeviceDescriptor
 
 
 class FakeAudioBackend:
-    def read_target(self, target) -> AudioTargetSnapshot:
-        return AudioTargetSnapshot(())
-
-    def write_target(self, target, volume: float, muted: bool) -> None:
-        return None
+    def open_target(self, target) -> AudioTargetAccess:
+        return AudioTargetAccess(AudioTargetSnapshot(()), lambda volume, muted: None)
 
 
 class FakeSoundPlayerFactory:
