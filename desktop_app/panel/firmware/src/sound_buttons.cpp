@@ -47,7 +47,7 @@ Adafruit_NeoPixel panel_leds(led_count, led_data_pin, NEO_GRB + NEO_KHZ800);
 
 uint16_t raw_buttons = 0;
 uint16_t stable_buttons = 0;
-int fader_values[sizeof(fader_pins)] = {};
+FaderPositionFilter fader_positions[sizeof(fader_pins)];
 int fader_samples[sizeof(fader_pins)][fader_sample_count] = {};
 uint8_t fader_sample_index = 0;
 unsigned long last_fader_scan = 0;
@@ -120,8 +120,8 @@ void send_state() {
   }
 
   Serial.print(F("STATE "));
-  for (const int value : fader_values) {
-    Serial.print(value);
+  for (const FaderPositionFilter& fader : fader_positions) {
+    Serial.print(fader.position());
     Serial.print(' ');
   }
   Serial.println(mask);
@@ -142,10 +142,12 @@ bool scan_faders(bool initial) {
     for (const int reading : samples) {
       sum += reading;
     }
-    const int position = fader_position(sum / fader_sample_count);
-    if (initial || position != fader_values[index]) {
-      fader_values[index] = position;
-      changed = true;
+    const int averaged = sum / fader_sample_count;
+    auto& fader = fader_positions[index];
+    if (initial) {
+      fader.reset(averaged);
+    } else {
+      changed = fader.update(averaged) || changed;
     }
   }
   fader_sample_index = (fader_sample_index + 1) % fader_sample_count;

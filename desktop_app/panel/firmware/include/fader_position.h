@@ -15,3 +15,52 @@ inline int fader_position(int adc_value) {
   const int percent = 1 + (adc_value - endpoint_codes) / codes_per_percent;
   return static_cast<int>((static_cast<long>(percent) * adc_max + 50) / 100);
 }
+
+inline int fader_position_with_hysteresis(int adc_value, int previous) {
+  constexpr int margin = 4;
+  const int position = fader_position(adc_value);
+  if (position > previous) {
+    const int rising = fader_position(adc_value - margin);
+    return rising > previous ? rising : previous;
+  }
+  if (position < previous) {
+    const int falling = fader_position(adc_value + margin);
+    return falling < previous ? falling : previous;
+  }
+  return previous;
+}
+
+class FaderPositionFilter {
+public:
+  void reset(int normalized) {
+    position_ = fader_position(normalized);
+    pending_scans_ = 0;
+  }
+
+  bool update(int normalized) {
+    constexpr int confirmation_scans = 10;
+    const int candidate = fader_position_with_hysteresis(normalized, position_);
+    if (candidate > position_) {
+      pending_scans_ = pending_scans_ > 0 ? pending_scans_ + 1 : 1;
+    } else if (candidate < position_) {
+      pending_scans_ = pending_scans_ < 0 ? pending_scans_ - 1 : -1;
+    } else {
+      pending_scans_ = 0;
+    }
+
+    if (pending_scans_ > -confirmation_scans && pending_scans_ < confirmation_scans) {
+      return false;
+    }
+    position_ = candidate;
+    pending_scans_ = 0;
+    return true;
+  }
+
+  int position() const {
+    return position_;
+  }
+
+private:
+  int position_ = 0;
+  int pending_scans_ = 0;
+};
