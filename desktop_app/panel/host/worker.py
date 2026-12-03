@@ -129,7 +129,7 @@ class PanelCoordinator(QObject):
         factory: Callable[[str], PanelTransport] = create_transport,
         port_provider: Callable[[], tuple[PanelPort, ...]] = available_ports,
         clock: Callable[[], int] = monotonic_ms,
-        poll_interval_ms: int = 20,
+        poll_interval_ms: int = 5,
     ):
         super().__init__()
         self._on_events = on_events
