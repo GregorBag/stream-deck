@@ -22,6 +22,7 @@ from application.desktop.stage_view import StageView
 from application.desktop.ui.brand_header import create_brand_header
 from application.desktop.ui.theme import apply_theme, make_icon
 from panel.host.connection import PanelConnectionStatus
+from panel.host.fader_pickup import FaderPickupStatus
 
 NAV_ICON_COLOR = "#a9e95a"
 
@@ -113,8 +114,9 @@ class MainWindow:
         self,
         stored: StoredConfiguration,
         audio_states: tuple[ChannelAudioUpdate, ...] = (),
+        pending_pickups: dict[int, FaderPickupStatus] | None = None,
     ) -> None:
-        self.configuration_view_.render(stored, audio_states)
+        self.configuration_view_.render(stored, audio_states, pending_pickups)
 
     def show(self) -> None:
         self._widget.show()

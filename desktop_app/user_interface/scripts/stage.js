@@ -16,6 +16,8 @@ function channelStrip(index, mixer) {
   const range = card.querySelector("input");
   const kind = card.querySelector("select");
   const output = card.querySelector("output");
+  const pickupHint = card.querySelector(".pickup-hint");
+  const pickupPosition = pickupHint.querySelector("span");
   const mute = card.querySelector(".mute");
   const program = card.querySelector(".link");
   let pending = 0;
@@ -24,6 +26,7 @@ function channelStrip(index, mixer) {
   let confirmed = 0;
   card.querySelector("small").textContent = "КАНАЛ " + number;
   range.setAttribute("aria-label", "Громкость канала " + number);
+  pickupHint.id = "pickup-hint-" + number;
   kind.setAttribute("aria-label", "Назначение канала " + number);
 
   function showLevel(value) {
@@ -66,6 +69,17 @@ function channelStrip(index, mixer) {
   return channel => {
     assigned = channel.assigned;
     confirmed = channel.volume;
+    const pickup = channel.pickup;
+    pickupHint.hidden = !pickup;
+    if (pickup) {
+      const up = pickup.direction === "up";
+      pickupPosition.textContent = pickup.position + "%";
+      pickupHint.setAttribute("aria-label", "Положение физического ползунка " + pickup.position + "%. "
+        + (up ? "Поднимите" : "Опустите") + " его до " + confirmed + "%.");
+      range.setAttribute("aria-describedby", pickupHint.id);
+    } else {
+      range.removeAttribute("aria-describedby");
+    }
     card.classList.toggle("free", !assigned);
     card.querySelector("h3").textContent = channel.name;
     kind.value = channel.kind;

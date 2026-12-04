@@ -234,6 +234,7 @@ def test_stage_tracks_audio_and_emulated_pickup(qtbot, tmp_path, monkeypatch, st
     try:
         errors = []
         monkeypatch.setattr(running.dialogs, "show_error", lambda title, message: errors.append((title, message)))
+        running.main_window.widget.resize(880, 570)
         running.main_window.show()
         view = running.main_window.configuration_view_.widget
         browser = stage_browser(view)
@@ -248,15 +249,36 @@ def test_stage_tracks_audio_and_emulated_pickup(qtbot, tmp_path, monkeypatch, st
             0, 0.7, True, "active", "Динамики", True, revision=running.audio_coordinator.revision,
         ),))
         browser.expect(".strip output", "el.textContent", "70")
+        browser.expect(".strip .pickup-hint", "el.hidden", True)
         connect_emulator(qtbot, running, stage_browser)
         running.main_window.show_page("configuration")
-        assert "Подхват" not in browser.evaluate("document.body.innerText")
+        browser.expect(".strip .pickup-hint", "el.innerText.replace(/\\s+/g, ' ')", "На панели 0%")
+        browser.expect(".strip output", "el.textContent", "70")
+        browser.expect(".strip:nth-child(2) .pickup-hint", "el.hidden", True)
+        input_bounds = browser.element(".strip input", "el.getBoundingClientRect().toJSON()")
         running.panel_coordinator.move_emulated_slider(0, round(0.4 * 1023))
         qtbot.waitUntil(lambda: running.panel_coordinator.latest_state.sliders[0] == round(0.4 * 1023))
+        browser.expect(".strip .pickup-hint", "el.innerText.replace(/\\s+/g, ' ')", "На панели 40%")
         browser.expect(".strip input", "el.valueAsNumber", 70)
         running.panel_coordinator.move_emulated_slider(0, round(0.71 * 1023))
         browser.expect(".strip output", "el.textContent", "71")
+        browser.expect(".strip .pickup-hint", "el.hidden", True)
+        assert browser.element(".strip input", "el.getBoundingClientRect().toJSON()") == input_bounds
         browser.expect(".strip .mute", "el.getAttribute('aria-pressed')", "true")
+        running.controller.set_volume(0, 0.4)
+        browser.expect(".strip .pickup-hint", "el.innerText.replace(/\\s+/g, ' ')", "На панели 71%")
+        browser.expect(".strip output", "el.textContent", "40")
+        running.panel_coordinator.move_emulated_slider(0, 1023)
+        browser.expect(".strip .pickup-hint", "el.innerText.replace(/\\s+/g, ' ')", "На панели 100%")
+        bounds = browser.evaluate("""Object.fromEntries(
+            Object.entries({hint: '.pickup-hint', strip: '.strip', mark: '.scale span', cap: '.cap'})
+                .map(([name, selector]) => [name, document.querySelector(selector).getBoundingClientRect().toJSON()])
+        )""")
+        hint, strip, mark, cap = (bounds[name] for name in ("hint", "strip", "mark", "cap"))
+        assert cap["right"] <= hint["left"] <= hint["right"] <= strip["right"]
+        assert hint["y"] == mark["y"] and hint["height"] == mark["height"]
+        running.panel_coordinator.select_port(None)
+        browser.expect(".strip .pickup-hint", "el.hidden", True)
         assert not errors
     finally:
         running.close()
@@ -278,6 +300,8 @@ def test_emulated_buttons_route_once_and_lighting_follows_mute(qtbot, tmp_path, 
         def latest_led():
             values = [message for data in transports[0].sent for message in StreamDecoder().feed(data).messages if isinstance(message, LedUpdate)]
             return values[-1] if values else None
+        qtbot.waitUntil(lambda: latest_led() is not None and latest_led().colors[16] == (128, 108, 0))
+        running.panel_coordinator.move_emulated_slider(0, 1023)
         qtbot.waitUntil(lambda: latest_led() is not None and latest_led().colors[16] == (128, 0, 0))
         browser.expect(".mute", "el.getAttribute('aria-pressed')", "true")
         running.main_window.show_page("settings")
@@ -428,9 +452,9 @@ def test_emulated_fader_waits_for_pickup_and_keeps_physical_position_on_preset_c
         qtbot.waitUntil(lambda: running.panel_coordinator.latest_state is not None)
         assert running.panel_coordinator.latest_state.sliders[0] == 0
         qtbot.waitUntil(lambda: yellow in mute_colors())
-        first_flash = mute_colors().index(yellow)
-        qtbot.waitUntil(lambda: green in mute_colors()[first_flash + 1:])
-        qtbot.waitUntil(lambda: yellow in mute_colors()[first_flash + 1:])
+        first_yellow = mute_colors().index(yellow)
+        qtbot.wait(400)
+        assert all(colors == yellow for colors in mute_colors()[first_yellow:])
         running.panel_coordinator.move_emulated_slider(0, round(0.4 * 1023))
         qtbot.waitUntil(lambda: running.panel_coordinator.latest_state.sliders[0] == round(0.4 * 1023))
         assert running.configuration_service.stored_configuration.active.channels[0].volume == 0.7
@@ -449,8 +473,5 @@ def test_emulated_fader_waits_for_pickup_and_keeps_physical_position_on_preset_c
         running.panel_coordinator.move_emulated_slider(0, round(0.21 * 1023))
         qtbot.waitUntil(lambda: abs(running.configuration_service.stored_configuration.active.channels[0].volume - 0.21) < 0.001)
         qtbot.waitUntil(lambda: mute_colors()[-1] == green)
-        after_pickup = len(mute_colors())
-        qtbot.wait(1100)
-        assert yellow not in mute_colors()[after_pickup:]
     finally:
         running.close()

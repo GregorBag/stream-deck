@@ -94,8 +94,8 @@ class StageView:
         self._bridge = MixerBridge(callbacks, self.widget)
         self._channel = load_page(self.widget, "index.html", "mixer", self._bridge)
 
-    def render(self, stored, audio_states=()):
-        state = configuration_state(stored, audio_states)
+    def render(self, stored, audio_states=(), pending_pickups=None):
+        state = configuration_state(stored, audio_states, pending_pickups)
         reported = {update.channel_index: update for update in audio_states}
         for index, channel in enumerate(stored.active.channels):
             target = AudioTarget.for_channel(channel)

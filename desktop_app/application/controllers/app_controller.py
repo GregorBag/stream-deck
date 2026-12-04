@@ -14,7 +14,7 @@ from application.configuration.models import (
     VoiceEffectSettings,
 )
 from panel.host.event_router import PanelEventRouter
-from panel.host.fader_pickup import FaderPickup
+from panel.host.fader_pickup import FaderPickup, FaderPickupStatus
 from panel.host.session import PanelSample
 from application.desktop.ui.preset_edit_dialog import PresetEditResult
 
@@ -395,12 +395,13 @@ class AppController:
             fader.arm()
 
     @property
-    def waiting_faders(self) -> frozenset[int]:
-        return frozenset(
-            index
+    def pending_fader_pickups(self) -> dict[int, FaderPickupStatus]:
+        return {
+            index: status
             for index, (channel, fader) in enumerate(zip(self._active_configuration.channels, self._faders))
-            if channel.channel_kind != "unassigned" and fader.direction(channel.volume) is not None
-        )
+            if channel.channel_kind != "unassigned"
+            and (status := fader.pending(channel.volume)) is not None
+        }
 
     def handle_panel_connection_status(self, status) -> None:
         connected = status.code == "connected"
@@ -509,7 +510,7 @@ class AppController:
             self._audio_states[index]
             for index in sorted(self._audio_states)
         )
-        self._main_window.render(stored, audio_states)
+        self._main_window.render(stored, audio_states, self.pending_fader_pickups)
         self._on_configuration_change(stored)
 
     def _finish_exit(self) -> None:

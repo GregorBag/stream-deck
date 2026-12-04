@@ -19,6 +19,7 @@ from application.configuration.models import (
 )
 from application.configuration.service import ConfigurationService
 from application.configuration.workspace import ConfigurationWorkspace
+from panel.host.fader_pickup import FaderPickupStatus
 from panel.host.events import (
     MutePressed,
     PresetPressed,
@@ -77,6 +78,7 @@ class RecordingMainWindow:
         self,
         stored: StoredConfiguration,
         audio_states: tuple[ChannelAudioUpdate, ...] = (),
+        pending_pickups: dict[int, FaderPickupStatus] | None = None,
     ) -> None:
         self.rendered.append(stored)
         self.audio_states.append(audio_states)

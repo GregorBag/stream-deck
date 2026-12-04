@@ -6,6 +6,7 @@ from application.audio.models import ChannelAudioUpdate
 from application.audio.routing_models import AudioRoutingStatus
 from application.configuration.models import StoredConfiguration
 from application.desktop.ui.panel_layout import SOUND_BUTTON_NUMBERS
+from panel.host.fader_pickup import FaderPickupStatus
 
 
 def channel_name(channel):
@@ -13,8 +14,13 @@ def channel_name(channel):
     return channel.display_name or (PureWindowsPath(channel.application_path).stem if channel.application_path else names.get(channel.channel_kind, "Программа"))
 
 
-def configuration_state(stored: StoredConfiguration, audio_states: tuple[ChannelAudioUpdate, ...]) -> dict:
+def configuration_state(
+    stored: StoredConfiguration,
+    audio_states: tuple[ChannelAudioUpdate, ...],
+    pending_pickups: dict[int, FaderPickupStatus] | None = None,
+) -> dict:
     states = {state.channel_index: state for state in audio_states}
+    pending_pickups = pending_pickups or {}
     channels = []
     for index, channel in enumerate(stored.active.channels):
         name = channel_name(channel)
@@ -23,9 +29,11 @@ def configuration_state(stored: StoredConfiguration, audio_states: tuple[Channel
             name = state.display_name
         unavailable = state is not None and state.availability == "unavailable"
         base_icon = "microphone" if channel.channel_kind == "microphone" else "speaker"
+        pickup = pending_pickups.get(index)
         channels.append({
             "index": index, "name": name, "kind": channel.channel_kind,
             "volume": round(channel.volume * 100), "muted": channel.muted,
+            "pickup": {"direction": pickup.direction, "position": round(pickup.position * 100)} if pickup else None,
             "assigned": channel.channel_kind != "unassigned",
             "application_enabled": channel.channel_kind == "application",
             "availability_text": "Временно недоступно" if unavailable else "",

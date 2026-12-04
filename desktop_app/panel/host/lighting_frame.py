@@ -25,7 +25,7 @@ def build_lighting_frame(
     elapsed_ms: int = 0,
     playing_buttons: frozenset[int] = frozenset(),
     active_voice_effect_index: int | None = None,
-    flashing_faders: frozenset[int] = frozenset(),
+    waiting_faders: frozenset[int] = frozenset(),
 ) -> LightingFrame:
     if isinstance(elapsed_ms, bool) or not isinstance(elapsed_ms, int) or elapsed_ms < 0:
         raise ValueError("Время должно быть целым неотрицательным числом миллисекунд")
@@ -50,7 +50,7 @@ def build_lighting_frame(
     for index, channel in enumerate(stored.active.channels):
         if channel.channel_kind == "unassigned":
             colors.append(palette.mute_unassigned)
-        elif connected and index in flashing_faders:
+        elif connected and index in waiting_faders:
             colors.append(_PICKUP_COLOR)
         else:
             colors.append(palette.mute_muted if channel.muted else palette.mute_active)

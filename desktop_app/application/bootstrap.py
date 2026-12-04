@@ -7,7 +7,7 @@ from pathlib import Path
 from collections.abc import Callable, Sequence
 import sys
 
-from PySide6.QtCore import QCoreApplication, QTimer
+from PySide6.QtCore import QCoreApplication
 from PySide6.QtWidgets import QApplication
 
 from application.controllers.app_controller import AppController
@@ -53,8 +53,6 @@ from application.desktop.ui.tray_controller import TrayCallbacks, TrayController
 
 
 _APPLICATION_NAME = "DJ Poltorashka"
-_PICKUP_FLASH_MS = 250
-_PICKUP_GAP_MS = 750
 _LOGGER = logging.getLogger(__name__)
 
 
@@ -83,7 +81,6 @@ class RunningApplication:
     single_instance: SingleInstanceController
     draft_available: bool
     startup_errors: tuple[tuple[str, str], ...]
-    _pickup_timer: QTimer = field(repr=False)
     _closed: bool = field(default=False, init=False, repr=False)
 
     def close(self) -> None:
@@ -97,7 +94,6 @@ class RunningApplication:
         self.tray.hide()
         self.main_window.hide()
         self.single_instance.close()
-        self._pickup_timer.stop()
 
 
 def parse_arguments(arguments: Sequence[str]) -> StartupOptions:
@@ -201,21 +197,11 @@ def build_application(data_root: Path | None = None) -> RunningApplication:
     panel_coordinator = PanelCoordinator(receive_panel_events, report_panel_status, on_sample=receive_panel_sample)
     settings_controller_reference: list[SettingsController] = []
     playing_buttons: set[int] = set()
-    pickup_timer = QTimer()
-    pickup_timer.setSingleShot(True)
-    pickup_flash_visible = False
 
     def refresh_panel_lighting(stored=None) -> None:
-        nonlocal pickup_flash_visible
         if not settings_controller_reference:
             return
-        waiting_faders = controller().waiting_faders if controller_reference else frozenset()
-        if not waiting_faders:
-            pickup_timer.stop()
-            pickup_flash_visible = False
-        elif not pickup_timer.isActive():
-            pickup_flash_visible = True
-            pickup_timer.start(_PICKUP_FLASH_MS)
+        waiting_faders = frozenset(controller().pending_fader_pickups) if controller_reference else frozenset()
         current = settings_controller_reference[0].lighting_settings()
         brightness = round(current.brightness * 100)
         frame = build_lighting_frame(
@@ -224,17 +210,9 @@ def build_application(data_root: Path | None = None) -> RunningApplication:
             connected=True,
             playing_buttons=frozenset(playing_buttons),
             active_voice_effect_index=controller().active_voice_effect_index if controller_reference else None,
-            flashing_faders=waiting_faders if pickup_flash_visible else frozenset(),
+            waiting_faders=waiting_faders,
         )
         panel_coordinator.set_lighting(LedUpdate(brightness, frame.perimeter + frame.buttons))
-
-    def advance_pickup_flash() -> None:
-        nonlocal pickup_flash_visible
-        pickup_flash_visible = not pickup_flash_visible
-        pickup_timer.start(_PICKUP_FLASH_MS if pickup_flash_visible else _PICKUP_GAP_MS)
-        refresh_panel_lighting()
-
-    pickup_timer.timeout.connect(advance_pickup_flash)
 
     routing_status_consumers: list[Callable[[AudioRoutingStatus], None]] = []
 
@@ -397,7 +375,6 @@ def build_application(data_root: Path | None = None) -> RunningApplication:
         single_instance=SingleInstanceController(),
         draft_available=draft_available,
         startup_errors=tuple(startup_errors),
-        _pickup_timer=pickup_timer,
     )
 
 
