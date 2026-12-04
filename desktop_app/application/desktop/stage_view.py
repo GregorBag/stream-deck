@@ -1,8 +1,9 @@
 """Локальный HTML-микшер и его связь с контроллером приложения."""
 
+import sys
 from typing import TYPE_CHECKING
 
-from PySide6.QtCore import QObject, Property, QTimer, Signal, Slot
+from PySide6.QtCore import QObject, Property, QTimer, Qt, Signal, Slot
 from PySide6.QtWebEngineWidgets import QWebEngineView
 
 from application.desktop.web_page import load_page
@@ -87,6 +88,9 @@ class StageView:
         self._target_names: dict[AudioTarget, str] = {}
         self.widget = QWebEngineView(parent)
         self.widget.setObjectName("configuration_page")
+        if sys.platform == "win32":
+            # The shared backing store can drop a scanline at fractional DPI.
+            self.widget.setAttribute(Qt.WidgetAttribute.WA_NativeWindow)
         self._bridge = MixerBridge(callbacks, self.widget)
         self._channel = load_page(self.widget, "index.html", "mixer", self._bridge)
 

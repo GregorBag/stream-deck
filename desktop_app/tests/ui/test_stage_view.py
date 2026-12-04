@@ -1,4 +1,5 @@
 from dataclasses import replace
+import sys
 
 import pytest
 from PySide6.QtCore import QPoint, Qt
@@ -142,6 +143,56 @@ def test_top_sound_names_keep_their_full_line_during_playback(qtbot, stage_brows
             for expected, actual in zip(before_rows, playing_rows) if expected > 5
         )
     qtbot.waitUntil(playback_text_is_painted)
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows WebEngine composition")
+def test_assignment_labels_and_clear_icons_are_fully_painted_after_maximizing(qtbot, stage_browser):
+    from application.desktop.ui.main_window import MainWindow
+
+    window = MainWindow(CallbackRecorder().callbacks())
+    qtbot.addWidget(window.widget)
+    stored = make_stored_configuration()
+    panel = replace(stored.active, sound_buttons=(SoundButtonConfig("intro.mp3", "Заставка"),) * 8)
+    window.render(replace(stored, active=panel))
+    window.widget.setWindowFlag(Qt.WindowType.WindowStaysOnTopHint)
+    window.show()
+    view = window.configuration_view_.widget
+    assert view.testAttribute(Qt.WidgetAttribute.WA_NativeWindow)
+    page = stage_browser(view)
+    window.widget.showMaximized()
+    qtbot.waitUntil(window.widget.isMaximized)
+    qtbot.waitUntil(lambda: page.evaluate("innerWidth") == view.width())
+    assert page.evaluate("[...document.querySelectorAll('.sound-assignment')].every(el => el.selectedOptions[0].text === 'Заменить')")
+    boxes = page.evaluate("""[...document.querySelectorAll('.pad')].slice(0, 4).map(pad => {
+        const label = pad.querySelector('.sound-assignment').getBoundingClientRect();
+        const clear = pad.querySelector('[data-action=clear]').getBoundingClientRect();
+        return [
+            [label.left + 5, label.top + 2, label.right - 23, label.bottom - 2],
+            [clear.left + 2, clear.top + 2, clear.right - 2, clear.bottom - 2],
+        ];
+    }).flat()""")
+
+    def painted_rows():
+        screen = view.screen()
+        origin = view.mapToGlobal(QPoint()) - screen.geometry().topLeft()
+        image = screen.grabWindow(0, origin.x(), origin.y(), view.width(), view.height()).toImage()
+        scale = image.devicePixelRatio()
+        glyph_rows = []
+        for box in boxes:
+            left, top, right, bottom = (round(value * scale) for value in box)
+            rows = [sum(image.pixelColor(x, y).lightness() > 125 for x in range(left, right))
+                    for y in range(top, bottom)]
+            glyph_rows.append([count for count in rows if count])
+        return glyph_rows
+
+    def text_rows_match():
+        first_left, first_clear, first_right, first_right_clear, *reference = painted_rows()
+        first_row = (first_left, first_clear, first_right, first_right_clear)
+        return min(map(len, reference)) >= 5 and all(
+            len(first) == len(second) for first, second in zip(first_row, reference)
+        )
+
+    qtbot.waitUntil(text_rows_match)
 
 
 def test_stage_layout_and_external_state(qtbot, stage_browser):
