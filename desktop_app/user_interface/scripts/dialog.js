@@ -45,6 +45,24 @@ new QWebChannel(qt.webChannelTransport, ({objects: {panel}}) => {
       slot.replaceChildren(...state().names.map((n, i) => new Option("Пресет " + (i + 1) + " — " + (n || "Пусто"), i)));
       slot.onchange();
     };
+  } else if (mode === "voice-effect") {
+    const effect = byId("effect-kind"), pitch = byId("effect-pitch");
+    const reading = byId("effect-pitch-value");
+    const {effects, min_pitch, max_pitch} = state();
+    for (const {id, name} of effects) effect.add(new Option(name, id));
+    if (state().effect) effect.value = state().effect;
+    pitch.min = min_pitch;
+    pitch.max = max_pitch;
+    pitch.value = state().pitch;
+    pitch.oninput = () => {
+      const value = pitch.valueAsNumber;
+      reading.value = value === 0 ? "Исходная" : `${value > 0 ? "+" : "−"}${Math.abs(value)} полут.`;
+      pitch.setAttribute("aria-valuetext", reading.value);
+    };
+    pitch.oninput();
+    cancel();
+    action("assign", "Назначить", () => send("assign", {effect:effect.value, pitch:pitch.valueAsNumber}), true);
+    effect.focus();
   } else if (mode === "application") {
     const apps = byId("apps"), search = byId("search");
     cancel();

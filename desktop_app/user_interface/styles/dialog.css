@@ -26,6 +26,13 @@ body[data-mode=color] #actions { padding-top:14px; border-top:1px solid var(--li
 .components input { font:16px Consolas,monospace; color:#f1f3f6; }
 #hex { border-left:14px solid var(--swatch); }
 #preset, #application { display:grid; gap:12px; }
+#voice-effect { display:grid; gap:10px; }
+.effect-field { display:grid; gap:5px; }
+.effect-caption { color:var(--sub); }
+.pitch-control { display:grid; gap:5px; margin-top:8px; }
+.pitch-heading { display:flex; justify-content:space-between; align-items:baseline; gap:12px; }
+.pitch-control input { width:100%; margin:0; }
+.pitch-control output { text-align:right; font-variant-numeric:tabular-nums; }
 #apps { width:100%; min-height:160px; }
 option { padding:4px; }
 #edit-channels, #edit-sounds { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; }

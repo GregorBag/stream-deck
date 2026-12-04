@@ -351,19 +351,20 @@ def test_playback_callbacks_update_programmable_button_lighting(qtbot, tmp_path,
 
 
 def test_voice_effect_card_updates_button_lights_and_configuration(qtbot, tmp_path, monkeypatch, stage_browser):
-    from application.configuration.models import SoundButtonConfig
+    from application.configuration.models import SoundButtonConfig, VoiceEffectSettings
     from panel.host.lighting import LightingSettings
 
     running, transports = build_running(qtbot, tmp_path, monkeypatch)
     try:
         panel = running.configuration_service.stored_configuration.active
         assignments = (
-            SoundButtonConfig(display_name="Эхо", voice_effect="echo"),
+            SoundButtonConfig(display_name="Эхо", voice_effect="echo", pitch_semitones=-5),
             SoundButtonConfig(display_name="Робот", voice_effect="robot"),
             *panel.sound_buttons[2:],
         )
         running.configuration_service.replace_active(replace(panel, sound_buttons=assignments))
-        connect_emulator(qtbot, running, stage_browser)
+        running.settings_dialog.change("connect", EMULATOR_PORT)
+        qtbot.waitUntil(lambda: running.panel_coordinator.status.code == "connected")
         qtbot.waitUntil(lambda: running.panel_coordinator.latest_state is not None)
         running.main_window.show_page("configuration")
         browser = stage_browser(running.main_window.configuration_view_.widget)
@@ -388,7 +389,7 @@ def test_voice_effect_card_updates_button_lights_and_configuration(qtbot, tmp_pa
         qtbot.waitUntil(lambda: latest_button_colors() == (active, ready))
         browser.expect(first, "el.classList.contains('effect-active')", True)
         browser.expect(f"{first} .sound-name", "el.getAttribute('aria-pressed')", "true")
-        assert running.audio_routing_service.voice_effect == "echo"
+        assert running.audio_routing_service.voice_effect == VoiceEffectSettings("echo", -5)
 
         browser.click(f"{second} small")
         qtbot.waitUntil(lambda: latest_button_colors() == (ready, active))

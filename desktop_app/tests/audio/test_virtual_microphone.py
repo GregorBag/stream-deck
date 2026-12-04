@@ -11,6 +11,7 @@ from application.audio.virtual_microphone import (
     _RelayWorker,
     select_relay_format,
 )
+from application.configuration.models import VoiceEffectSettings
 
 
 def make_format(rate: int, channels: int = 1) -> QAudioFormat:
@@ -378,7 +379,7 @@ def test_relay_switches_effect_without_reopening_stream_and_retries_if_output_is
         assert b"".join(sink.io.writes) == pcm[:-audio_format.bytesPerFrame()]
         sink.io.writes.clear()
 
-        worker.set_voice_effect("radio")
+        worker.set_voice_effect(VoiceEffectSettings("radio"))
         sink.io.free = 0
         source.io.feed(pcm)
         assert sink.io.writes == []
@@ -392,7 +393,7 @@ def test_relay_switches_effect_without_reopening_stream_and_retries_if_output_is
         assert not any(processed[1::2])
 
         sink.io.write_limit = None
-        worker.set_voice_effect("robot")
+        worker.set_voice_effect(VoiceEffectSettings("robot"))
         sink.io.writes.clear()
         source.io.feed(pcm * 10)
         robot = array("h")

@@ -9,6 +9,7 @@ from pytestqt.qtbot import QtBot
 import application.bootstrap as bootstrap
 from application.audio.models import AudioTargetAccess, AudioTargetSnapshot
 from application.audio.routing_models import AudioDeviceDescriptor
+from application.configuration.models import VoiceEffectSettings
 
 
 class FakeAudioBackend:
@@ -243,19 +244,26 @@ def test_stage_actions_work_again_after_modal_cancellation(qtbot, tmp_path, monk
         running.close()
 
 
-def test_programmable_button_imports_effect_and_toggles_it(qtbot, tmp_path, monkeypatch, stage_browser):
+def test_programmable_button_assigns_effect_and_toggles_it(qtbot, tmp_path, monkeypatch, stage_browser, in_next_dialog):
     monkeypatch.setattr(bootstrap, "WindowsAudioBackend", FakeAudioBackend)
     monkeypatch.setattr(bootstrap, "QtSoundPlayerFactory", FakeSoundPlayerFactory)
     monkeypatch.setattr(bootstrap, "QtAudioDeviceRegistry", FakeDeviceRegistry)
     monkeypatch.setattr(bootstrap, "AudioRoutingService", FakeRoutingService)
 
-    def pick(parent, caption, directory, file_filter):
-        assert "*.json" in file_filter
-        return str(Path(directory) / "Робот.json"), ""
+    def assign(page):
+        page.expect("#effect-kind", "el.selectedOptions[0].text", "Без эффекта")
+        page.change("#effect-pitch", 3, "input")
+        page.click("#assign")
 
-    monkeypatch.setattr(QFileDialog, "getOpenFileName", pick)
     running = bootstrap.build_application(tmp_path)
     qtbot.addWidget(running.main_window.widget)
+    choose_assignment = running.dialogs.choose_button_assignment
+
+    def choose_with_pitch(*args):
+        in_next_dialog(assign)
+        return choose_assignment(*args)
+
+    monkeypatch.setattr(running.dialogs, "choose_button_assignment", choose_with_pitch)
     try:
         running.controller.start(background=False, draft_available=False)
         browser = stage_browser(running.main_window.configuration_view_.widget)
@@ -266,7 +274,7 @@ def test_programmable_button_imports_effect_and_toggles_it(qtbot, tmp_path, monk
         ])
         browser.change(assignment, "effect")
         play = f'{pad} [data-action="play"]'
-        browser.expect(play, "el.textContent", "Робот")
+        browser.expect(play, "el.textContent", "Без эффекта")
         browser.expect(assignment, "el.selectedOptions[0].text", "Заменить")
         browser.expect(pad, "el.classList.contains('effect-ready')", True)
         browser.click(play)
@@ -275,6 +283,6 @@ def test_programmable_button_imports_effect_and_toggles_it(qtbot, tmp_path, monk
         browser.click(play)
         browser.expect(play, "el.getAttribute('aria-pressed')", "false")
         browser.expect(pad, "el.classList.contains('effect-ready') && !el.classList.contains('effect-active')", True)
-        assert running.audio_routing_service.effect_changes == ["robot", None]
+        assert running.audio_routing_service.effect_changes == [VoiceEffectSettings("pitch", 3), None]
     finally:
         running.close()

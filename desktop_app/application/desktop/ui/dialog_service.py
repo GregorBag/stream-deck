@@ -1,24 +1,60 @@
 """Модальные пользовательские запросы настольного приложения."""
 
-import json
 from pathlib import Path
 from collections.abc import Callable
-from typing import Literal, cast
+from typing import Literal
 
 from PySide6.QtWidgets import QApplication, QFileDialog, QWidget
 
 from application.configuration.models import (
-    ButtonAssignmentKind, PresetConfig, SoundButtonConfig, StoredConfiguration, VoiceEffect,
+    MAX_PITCH_SEMITONES, MIN_PITCH_SEMITONES, ButtonAssignmentKind, PresetConfig,
+    SoundButtonConfig, StoredConfiguration, VoiceEffect,
 )
 from application.desktop.application_catalog import ApplicationCatalog
 from application.desktop.ui.application_picker import ApplicationPicker
 from application.desktop.ui.preset_dialog import PresetDialog
 from application.desktop.ui.preset_edit_dialog import PresetEditDialog, PresetEditResult
-from application.desktop.ui.stage_dialog import prompt
-from application.desktop.ui.theme import asset_path
+from application.desktop.ui.stage_dialog import StageDialog, prompt
 
 
 ExitChoice = Literal["save", "discard", "cancel"]
+
+
+_VOICE_EFFECT_NAMES: dict[VoiceEffect, str] = {
+    "pitch": "Без эффекта",
+    "robot": "Робот",
+    "radio": "Рация",
+    "monster": "Монстр",
+    "echo": "Эхо",
+}
+
+
+class _VoiceEffectDialog(StageDialog):
+    def __init__(self, parent, current: SoundButtonConfig | None):
+        super().__init__(
+            "voice-effect", "Эффект голоса", (490, 300), parent,
+            effects=[dict(id=kind, name=name) for kind, name in _VOICE_EFFECT_NAMES.items()],
+            effect=current.voice_effect if current else None,
+            pitch=current.pitch_semitones if current else 0,
+            min_pitch=MIN_PITCH_SEMITONES, max_pitch=MAX_PITCH_SEMITONES,
+        )
+
+    def handle_action(self, action, data):
+        if action != "assign":
+            super().handle_action(action, data)
+            return
+        effect = data.get("effect")
+        if not isinstance(effect, str) or effect not in _VOICE_EFFECT_NAMES:
+            return
+        try:
+            self.choice = SoundButtonConfig(
+                display_name=_VOICE_EFFECT_NAMES[effect],
+                voice_effect=effect,
+                pitch_semitones=data.get("pitch"),
+            )
+        except ValueError:
+            return
+        self.accept()
 
 
 class DialogService:
@@ -35,31 +71,14 @@ class DialogService:
         )
         return Path(filename) if filename else None
 
-    def choose_button_assignment(self, kind: ButtonAssignmentKind) -> Path | SoundButtonConfig | None:
+    def choose_button_assignment(
+        self, kind: ButtonAssignmentKind, current: SoundButtonConfig | None = None,
+    ) -> Path | SoundButtonConfig | None:
         if kind == "sound":
             return self.choose_sound_file()
 
-        filename, _ = QFileDialog.getOpenFileName(
-            self._parent, "Выберите эффект голоса",
-            str(asset_path("Робот.json").parent),
-            "Эффекты голоса (*.json)",
-        )
-        if not filename:
-            return None
-        try:
-            path = Path(filename)
-            if path.suffix.lower() != ".json":
-                raise ValueError("Выберите файл эффекта с расширением .json")
-            data = json.loads(path.read_text(encoding="utf-8-sig"))
-            if not isinstance(data, dict) or not isinstance(data.get("effect"), str):
-                raise ValueError("В файле эффекта требуется строковое поле effect")
-            return SoundButtonConfig(
-                display_name=data.get("name", path.stem),
-                voice_effect=cast(VoiceEffect, data["effect"]),
-            )
-        except (OSError, ValueError, RecursionError) as error:
-            self.show_error("Эффект голоса", str(error))
-            return None
+        dialog = _VoiceEffectDialog(self._parent, current)
+        return dialog.choice if dialog.run() else None
 
     def choose_application_file(self) -> Path | None:
         return ApplicationPicker(ApplicationCatalog(), self._parent).choose()

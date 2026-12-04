@@ -77,7 +77,24 @@ def test_voice_effect_assignment_round_trips_with_existing_sound_buttons() -> No
 
     encoded = encode_stored_configuration(changed)
     assert "voice_effect" not in encoded["active"]["sound_buttons"][0]
+    assert "pitch_semitones" not in encoded["active"]["sound_buttons"][1]
     assert decode_stored_configuration(encoded) == changed
+
+
+def test_voice_pitch_round_trips_in_saved_presets() -> None:
+    stored = make_stored_configuration()
+    preset = stored.presets[0]
+    buttons = list(preset.panel.sound_buttons)
+    buttons[1] = SoundButtonConfig(display_name="Без эффекта", voice_effect="pitch", pitch_semitones=12)
+    buttons[2] = SoundButtonConfig(display_name="Монстр", voice_effect="monster", pitch_semitones=-2)
+    changed = replace(stored, presets=(replace(preset, panel=replace(preset.panel, sound_buttons=tuple(buttons))), *stored.presets[1:]))
+    assert decode_stored_configuration(encode_stored_configuration(changed)) == changed
+
+
+@pytest.mark.parametrize("pitch", (-13, 13, 0.5, True, "3", None))
+def test_invalid_voice_pitch_is_rejected(pitch):
+    with pytest.raises(ValueError, match="Высота голоса"):
+        SoundButtonConfig(display_name="Рация", voice_effect="radio", pitch_semitones=pitch)
 
 
 @pytest.mark.parametrize("effect", ("anime", "chorus", "telephone", "bass_boost"))

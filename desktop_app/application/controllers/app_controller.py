@@ -11,6 +11,7 @@ from application.configuration.models import (
     MixerChannelConfig,
     PresetConfig,
     SoundButtonConfig,
+    VoiceEffectSettings,
 )
 from panel.host.event_router import PanelEventRouter
 from panel.host.fader_pickup import FaderPickup
@@ -158,7 +159,11 @@ class AppController:
             )
 
     def import_sound(self, button_index: int, kind: ButtonAssignmentKind) -> None:
-        selection = self._dialogs.choose_button_assignment(kind)
+        if kind == "effect" and 0 <= button_index < len(self._active_configuration.sound_buttons):
+            current = self._active_configuration.sound_buttons[button_index]
+            selection = self._dialogs.choose_button_assignment(kind, current)
+        else:
+            selection = self._dialogs.choose_button_assignment(kind)
         if selection is None:
             return
 
@@ -321,7 +326,12 @@ class AppController:
 
     def _select_voice_effect(self, selection: tuple[int, SoundButtonConfig] | None) -> None:
         self._active_effect = selection
-        self._set_voice_effect(selection[1].voice_effect if selection is not None else None)
+        settings = None
+        if selection is not None:
+            button = selection[1]
+            assert button.voice_effect is not None
+            settings = VoiceEffectSettings(button.voice_effect, button.pitch_semitones)
+        self._set_voice_effect(settings)
         self._main_window.set_active_voice_effect(self.active_voice_effect_index)
         self._on_voice_effect_change()
 

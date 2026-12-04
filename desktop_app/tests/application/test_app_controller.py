@@ -15,7 +15,7 @@ from application.configuration.models import (
     PresetConfig,
     SoundButtonConfig,
     StoredConfiguration,
-    VoiceEffect,
+    VoiceEffectSettings,
 )
 from application.configuration.service import ConfigurationService
 from application.configuration.workspace import ConfigurationWorkspace
@@ -109,7 +109,9 @@ class FakeDialogs:
         self.preset_edit_result: PresetEditResult | None = None
         self.edited_presets: list[PresetConfig] = []
 
-    def choose_button_assignment(self, kind: ButtonAssignmentKind) -> Path | SoundButtonConfig | None:
+    def choose_button_assignment(
+        self, kind: ButtonAssignmentKind, current: SoundButtonConfig | None = None,
+    ) -> Path | SoundButtonConfig | None:
         return self.effect if kind == "effect" else self.sound_path
 
     def choose_application_file(self) -> Path | None:
@@ -223,7 +225,7 @@ class ControllerContext:
         self.tray = FakeTray()
         self.audio = FakeAudioCoordinator()
         self.playback = FakeSoundPlayback()
-        self.effect_changes: list[VoiceEffect | None] = []
+        self.effect_changes: list[VoiceEffectSettings | None] = []
         self.quit_count = 0
         self.controller = AppController(
             configuration_service=self.service,
@@ -299,7 +301,7 @@ def test_import_and_clear_sound_update_service_and_both_views(tmp_path: Path) ->
 
 def test_effect_button_toggles_the_microphone_and_replacement_switches_it_off(tmp_path):
     context = ControllerContext(tmp_path)
-    effect = SoundButtonConfig(display_name="Рация", voice_effect="radio")
+    effect = SoundButtonConfig(display_name="Рация", voice_effect="radio", pitch_semitones=-3)
     context.dialogs.effect = effect
     context.controller.import_sound(2, "effect")
     assert context.repository.draft.sound_buttons[2] == effect
@@ -323,7 +325,8 @@ def test_effect_button_toggles_the_microphone_and_replacement_switches_it_off(tm
     context.controller.import_sound(2, "sound")
 
     assert context.main_window.active_voice_effect is None
-    assert context.effect_changes == ["radio", None, "radio", "robot", "radio", None]
+    radio = VoiceEffectSettings("radio", -3)
+    assert context.effect_changes == [radio, None, radio, VoiceEffectSettings("robot"), radio, None]
     assert context.playback.played == []
     assert context.repository.draft.sound_buttons[2].sound_id == "sound-id.wav"
 

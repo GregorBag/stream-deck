@@ -19,7 +19,7 @@ def make_preset() -> PresetConfig:
     return PresetConfig("Работа", panel)
 
 
-def make_dialog(choose_application=lambda: None, choose_sound=lambda kind: None, errors=None):
+def make_dialog(choose_application=lambda: None, choose_sound=lambda kind, current: None, errors=None):
     errors = errors if errors is not None else []
     return PresetEditDialog(choose_application, choose_sound, lambda title, message: errors.append((title, message)))
 
@@ -79,12 +79,12 @@ def test_replacing_sound_twice_keeps_last_source(in_next_dialog):
         page.change("#import-0", "sound")
         page.click("#save")
     in_next_dialog(change)
-    make_dialog(choose_sound=lambda kind: next(sources)).edit(make_preset(), lambda r: results.append(r) or True)
+    make_dialog(choose_sound=lambda kind, current: next(sources)).edit(make_preset(), lambda r: results.append(r) or True)
     assert results[0].sound_sources[0] == Path("C:/Sounds/two.mp3")
 
 
 def test_effect_replaces_pending_audio_import(in_next_dialog):
-    effect = SoundButtonConfig(display_name="Рация", voice_effect="radio")
+    effect = SoundButtonConfig(display_name="Рация", voice_effect="radio", pitch_semitones=4)
     choices = {"sound": Path("C:/Sounds/intro.wav"), "effect": effect}
     results = []
 
@@ -94,7 +94,7 @@ def test_effect_replaces_pending_audio_import(in_next_dialog):
         page.click("#save")
 
     in_next_dialog(change)
-    make_dialog(choose_sound=choices.__getitem__).edit(make_preset(), lambda r: results.append(r) or True)
+    make_dialog(choose_sound=lambda kind, current: choices[kind]).edit(make_preset(), lambda r: results.append(r) or True)
     assert results[0].panel.sound_buttons[0] == effect
     assert results[0].sound_sources[0] is None
 

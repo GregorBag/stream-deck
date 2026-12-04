@@ -8,14 +8,35 @@ from typing import Literal, get_args
 
 
 ChannelKind = Literal["unassigned", "master", "application", "microphone"]
-VoiceEffect = Literal["robot", "radio", "monster", "echo"]
+VoiceEffect = Literal["robot", "radio", "monster", "echo", "pitch"]
 ButtonAssignmentKind = Literal["sound", "effect"]
 
 _CHANNEL_KINDS = ("unassigned", "master", "application", "microphone")
 _VOICE_EFFECTS = get_args(VoiceEffect)
+MIN_PITCH_SEMITONES = -12
+MAX_PITCH_SEMITONES = 12
 _CHANNEL_COUNT = 4
 _SOUND_BUTTON_COUNT = 8
 PRESET_COUNT = 4
+
+
+def _require_pitch_semitones(value: int) -> None:
+    if type(value) is not int or not MIN_PITCH_SEMITONES <= value <= MAX_PITCH_SEMITONES:
+        raise ValueError(
+            f"Высота голоса должна быть целым числом от {MIN_PITCH_SEMITONES} "
+            f"до {MAX_PITCH_SEMITONES:+d} полутонов"
+        )
+
+
+@dataclass(frozen=True)
+class VoiceEffectSettings:
+    kind: VoiceEffect
+    pitch_semitones: int = 0
+
+    def __post_init__(self) -> None:
+        if self.kind not in _VOICE_EFFECTS:
+            raise ValueError("Неизвестный эффект голоса")
+        _require_pitch_semitones(self.pitch_semitones)
 
 
 def _require_unique_audio_targets(
@@ -93,10 +114,14 @@ class SoundButtonConfig:
     sound_id: str | None = None
     display_name: str | None = None
     voice_effect: VoiceEffect | None = None
+    pitch_semitones: int = 0
 
     def __post_init__(self) -> None:
         if self.voice_effect is not None and self.voice_effect not in _VOICE_EFFECTS:
             raise ValueError("Неизвестный эффект голоса")
+        _require_pitch_semitones(self.pitch_semitones)
+        if self.voice_effect is None and self.pitch_semitones != 0:
+            raise ValueError("Высота голоса задаётся только для голосового эффекта")
         if self.sound_id is not None and self.voice_effect is not None:
             raise ValueError("Кнопке можно назначить только один звук или эффект")
         if self.assigned != (self.display_name is not None):

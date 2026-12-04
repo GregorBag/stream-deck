@@ -6,7 +6,7 @@ import random
 
 from PySide6.QtMultimedia import QAudioFormat
 
-from application.configuration.models import VoiceEffect
+from application.configuration.models import VoiceEffectSettings
 
 
 _PCM_LAYOUTS = {
@@ -82,9 +82,6 @@ class _PitchShifter:
         self._guide = [0.0] * self._buffer_frames
         self._heads = ((0, 0, 0.0), (0, 0, 0.0))
         self._weight = 1.0
-        self.reset()
-
-    def reset(self) -> None:
         self._write_frame = 0
         self._age = -1
         self._position = 0.0
@@ -188,12 +185,12 @@ class _DelayLine:
         self._frame = -1
         self._filled = 0
 
-    def push_frame(self, samples: memoryview, start: int, offset: int) -> None:
+    def advance_frame(self) -> None:
         self._frame = (self._frame + 1) % self._capacity
         self._filled = min(self._filled + 1, self._capacity)
-        base = self._frame * self._channels
-        for channel in range(self._channels):
-            self._buffer[base + channel] = samples[start + channel] - offset
+
+    def write_sample(self, value: float, channel: int) -> None:
+        self._buffer[self._frame * self._channels + channel] = value
 
     def read_sample(self, delay: int, channel: int) -> float:
         if delay >= self._filled:
@@ -238,15 +235,15 @@ class _Biquad:
 
 
 class VoiceEffectProcessor:
-    def __init__(self, audio_format: QAudioFormat, effect: VoiceEffect | None = None) -> None:
+    def __init__(self, audio_format: QAudioFormat, effect: VoiceEffectSettings | None = None) -> None:
         self.effect = effect
-        self._active_effect: VoiceEffect | None = effect
         self._sample_code, self._offset, self._min, self._max = _PCM_LAYOUTS[
             audio_format.sampleFormat()
         ]
         self._channels = audio_format.channelCount()
         self._full_scale = self._max - self._offset
         rate = audio_format.sampleRate()
+        self._rate = rate
         self._radio_highpass = _Biquad.pass_filter(rate, self._channels, 430, high_pass=True)
         self._radio_lowpass = _Biquad.pass_filter(rate, self._channels, 2800, high_pass=False)
         self._radio_clip = 0.24 * self._full_scale
@@ -256,8 +253,6 @@ class VoiceEffectProcessor:
         self._radio_hold = 0
         self._radio_tail = 0
         self._noise = random.Random(0)
-        self._monster_pitch = _PitchShifter(rate, self._channels, -6)
-        self._monster_octave = _PitchShifter(rate, self._channels, -12)
         self._monster_tone_step = self._filter_step(4300, rate)
         self._echo_interval = max(1, round(0.180 * rate))
         self._delay = _DelayLine(self._channels, 3 * self._echo_interval)
@@ -266,9 +261,11 @@ class VoiceEffectProcessor:
         self._mix_step = 1 / max(1, round(rate * 0.005))
         self._mix = 0.0
         self._band = [0.0] * self._channels
+        self._reset_for_effect(self._audible_effect())
 
     def process(self, pcm: bytes) -> bytes:
-        if self._active_effect is None and self.effect is None:
+        requested = self._audible_effect()
+        if self._active_effect is None and requested is None:
             return pcm
 
         output = bytearray(pcm)
@@ -276,22 +273,23 @@ class VoiceEffectProcessor:
         mix = self._mix
         channels = self._channels
         for frame in range(0, len(samples), channels):
-            if self._active_effect != self.effect:
+            if self._active_effect != requested:
                 mix = max(0.0, mix - self._mix_step)
                 if not mix:
-                    self._reset_for_effect(self.effect)
+                    self._reset_for_effect(requested)
                     if self._active_effect is None:
                         break
                     continue
-            active = self._active_effect
-            if active == "monster":
-                deep_ready = self._monster_pitch.push_frame(samples, frame, self._offset)
-                octave_ready = self._monster_octave.push_frame(samples, frame, self._offset)
-                if not (deep_ready and octave_ready):
-                    continue
+            assert self._active_effect is not None
+            active = self._active_effect.kind
+            pitch, octave = self._pitch, self._octave
+            pitch_ready = pitch is None or pitch.push_frame(samples, frame, self._offset)
+            octave_ready = octave is None or octave.push_frame(samples, frame, self._offset)
+            if not (pitch_ready and octave_ready):
+                continue
             if active == "echo":
-                self._delay.push_frame(samples, frame, self._offset)
-            if active == self.effect:
+                self._delay.advance_frame()
+            if self._active_effect == requested:
                 mix = min(1.0, mix + self._mix_step)
 
             if active == "robot":
@@ -303,45 +301,64 @@ class VoiceEffectProcessor:
             for channel in range(channels):
                 index = frame + channel
                 dry = samples[index] - self._offset
+                voice = pitch.read_sample(channel) if pitch is not None else dry
                 if active == "robot":
-                    wet = dry * modulation
+                    wet = voice * modulation
                 elif active == "radio":
-                    driven = 6 * self._radio_highpass.process_sample(dry, channel)
+                    driven = 6 * self._radio_highpass.process_sample(voice, channel)
                     limited = min(self._radio_clip, max(-self._radio_clip, driven))
                     wet = 2.3 * self._radio_lowpass.process_sample(limited + hiss, channel)
                 elif active == "monster":
-                    deep = self._monster_pitch.read_sample(channel)
-                    octave = self._monster_octave.read_sample(channel)
-                    layered = 0.82 * deep + 0.28 * octave
+                    lower_voice = octave.read_sample(channel) if octave is not None else dry
+                    layered = 0.82 * voice + 0.28 * lower_voice
                     self._band[channel] += self._monster_tone_step * (layered - self._band[channel])
                     wet = self._band[channel]
                 elif active == "echo":
+                    self._delay.write_sample(voice, channel)
                     wet = (
-                        0.85 * dry
+                        0.85 * voice
                         + 0.40 * self._delay.read_sample(self._echo_interval, channel)
                         + 0.22 * self._delay.read_sample(2 * self._echo_interval, channel)
                         + 0.12 * self._delay.read_sample(3 * self._echo_interval, channel)
                     )
                 else:
-                    wet = dry
+                    wet = voice
                 sample = dry + mix * (wet - dry) + self._offset
                 sample = min(self._max, max(self._min, sample))
                 samples[index] = sample if self._sample_code == "f" else round(sample)
         self._mix = mix
         return bytes(output)
 
-    def _reset_for_effect(self, effect: VoiceEffect | None) -> None:
+    def _audible_effect(self) -> VoiceEffectSettings | None:
+        effect = self.effect
+        if effect is not None and effect.kind == "pitch" and effect.pitch_semitones == 0:
+            return None
+        return effect
+
+    def _reset_for_effect(self, effect: VoiceEffectSettings | None) -> None:
         self._active_effect = effect
         self._band = [0.0] * self._channels
         self._robot_phase = 0.0
-        if effect == "radio":
+        self._pitch: _PitchShifter | None = None
+        self._octave: _PitchShifter | None = None
+        if effect is None:
+            return
+        pitch = effect.pitch_semitones
+        if effect.kind == "monster":
+            lead_pitch = pitch - 6
+            lower_pitch = pitch - 12
+            if lead_pitch:
+                self._pitch = _PitchShifter(self._rate, self._channels, lead_pitch)
+            if lower_pitch:
+                self._octave = _PitchShifter(self._rate, self._channels, lower_pitch)
+        elif pitch:
+            self._pitch = _PitchShifter(self._rate, self._channels, pitch)
+
+        if effect.kind == "radio":
             self._radio_highpass.reset()
             self._radio_lowpass.reset()
             self._radio_hold = self._radio_tail = 0
-        elif effect == "monster":
-            self._monster_pitch.reset()
-            self._monster_octave.reset()
-        elif effect == "echo":
+        elif effect.kind == "echo":
             self._delay.reset()
 
     def _radio_hiss(self, peak: float) -> float:

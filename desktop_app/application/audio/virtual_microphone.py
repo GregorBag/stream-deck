@@ -11,7 +11,7 @@ from PySide6.QtMultimedia import QAudioFormat, QAudioSink, QAudioSource, QtAudio
 
 from application.audio.pcm_processing import ClockResampler, VoiceEffectProcessor
 from application.audio.routing_models import AudioRoutingStatus
-from application.configuration.models import VoiceEffect
+from application.configuration.models import VoiceEffectSettings
 
 
 _RELAY_BUFFER_US = 200_000
@@ -72,7 +72,7 @@ class RelayRuntime(Protocol):
     def stop(self) -> None:
         ...
 
-    def set_voice_effect(self, effect: VoiceEffect | None) -> None:
+    def set_voice_effect(self, effect: VoiceEffectSettings | None) -> None:
         ...
 
     def close(self) -> None:
@@ -98,7 +98,7 @@ class _RelayWorker(QObject):
         self._sink_io: QIODevice | None = None
         self._effect_processor: VoiceEffectProcessor | None = None
         self._resampler: ClockResampler | None = None
-        self._voice_effect: VoiceEffect | None = None
+        self._voice_effect: VoiceEffectSettings | None = None
         self._frame_bytes = 0
         self._block_bytes = 0
         self._buffer_bytes = 0
@@ -261,7 +261,7 @@ class _RelayWorker(QObject):
             self._retry.start()
 
     @Slot(object)
-    def set_voice_effect(self, effect: VoiceEffect | None) -> None:
+    def set_voice_effect(self, effect: VoiceEffectSettings | None) -> None:
         self._voice_effect = effect
         if self._effect_processor is not None:
             self._effect_processor.effect = effect
@@ -401,7 +401,7 @@ class QtRelayRuntime(QObject):
         self._worker.error.connect(self._event_receiver.handle_error)
         self._thread.finished.connect(self._worker.deleteLater)
         self._closed = False
-        self._voice_effect: VoiceEffect | None = None
+        self._voice_effect: VoiceEffectSettings | None = None
 
     @property
     def is_running(self) -> bool:
@@ -432,7 +432,7 @@ class QtRelayRuntime(QObject):
         if not self._closed and self._thread.isRunning():
             self._bridge.stop_requested.emit()
 
-    def set_voice_effect(self, effect: VoiceEffect | None) -> None:
+    def set_voice_effect(self, effect: VoiceEffectSettings | None) -> None:
         if not self._closed:
             self._voice_effect = effect
             if self._thread.isRunning():
@@ -509,7 +509,7 @@ class VirtualMicrophoneCoordinator:
         self._closed = True
         self._runtime.close()
 
-    def set_voice_effect(self, effect: VoiceEffect | None) -> None:
+    def set_voice_effect(self, effect: VoiceEffectSettings | None) -> None:
         if not self._closed:
             self._runtime.set_voice_effect(effect)
 

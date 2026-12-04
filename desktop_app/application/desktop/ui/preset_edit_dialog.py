@@ -25,7 +25,7 @@ class PresetEditDialog(StageDialog):
     def __init__(
         self,
         choose_application: Callable[[], Path | None],
-        choose_assignment: Callable[[ButtonAssignmentKind], Path | SoundButtonConfig | None],
+        choose_assignment: Callable[[ButtonAssignmentKind, SoundButtonConfig], Path | SoundButtonConfig | None],
         show_error: Callable[[str, str], None],
         parent: QWidget | None = None,
     ) -> None:
@@ -136,7 +136,7 @@ class PresetEditDialog(StageDialog):
 
     def _import_sound(self, index: int, kind: ButtonAssignmentKind) -> None:
         assert self._panel is not None
-        selection = self._choose_assignment(kind)
+        selection = self._choose_assignment(kind, self._panel.sound_buttons[index])
         if selection is None:
             return
         if isinstance(selection, SoundButtonConfig):

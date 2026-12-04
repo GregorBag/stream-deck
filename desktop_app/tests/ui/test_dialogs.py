@@ -33,27 +33,38 @@ def test_sound_assignment_opens_native_audio_picker(monkeypatch, tmp_path, qapp)
     assert calls == [(None, "Выберите звук", "", "Звуковые файлы (*.mp3 *.wav)")]
 
 
-@pytest.mark.parametrize(("name", "effect"), [
-    ("Робот", "robot"),
-    ("Рация", "radio"),
-    ("Монстр", "monster"),
-    ("Эхо", "echo"),
-])
-def test_effect_assignment_opens_native_picker_with_bundled_effect(monkeypatch, qapp, name, effect):
-    from pathlib import Path
+def test_effect_assignment_selects_pitch_without_coloration(in_next_dialog):
+    def assign(page):
+        page.expect("#effect-kind", "Array.from(el.options, option => option.text)", [
+            "Без эффекта", "Робот", "Рация", "Монстр", "Эхо",
+        ])
+        page.expect("#effect-kind", "el.value", "pitch")
+        page.expect("#effect-pitch-value", "el.value", "Исходная")
+        page.change("#effect-pitch", 12, "input")
+        page.expect("#effect-pitch-value", "el.value", "+12 полут.")
+        page.change("#effect-pitch", -4, "input")
+        page.expect("#effect-pitch-value", "el.value", "−4 полут.")
+        page.click("#assign")
 
-    def pick(parent, caption, directory, file_filter):
-        assert "*.json" in file_filter
-        return str(Path(directory) / f"{name}.json"), ""
-
-    monkeypatch.setattr(QFileDialog, "getOpenFileName", pick)
+    in_next_dialog(assign)
     assert DialogService().choose_button_assignment("effect") == SoundButtonConfig(
-        display_name=name, voice_effect=effect
+        display_name="Без эффекта", voice_effect="pitch", pitch_semitones=-4,
     )
 
 
-@pytest.mark.parametrize("kind", ["sound", "effect"])
-def test_cancelled_assignment_returns_none(monkeypatch, qapp, kind):
+def test_effect_assignment_prefills_current_pitch_and_can_be_cancelled(in_next_dialog):
+    current = SoundButtonConfig(display_name="Монстр", voice_effect="monster", pitch_semitones=-2)
+
+    def cancel(page):
+        page.expect("#effect-kind", "el.value", "monster")
+        page.expect("#effect-pitch", "el.valueAsNumber", -2)
+        page.click("#cancel")
+
+    in_next_dialog(cancel)
+    assert DialogService().choose_button_assignment("effect", current) is None
+
+
+def test_cancelled_sound_assignment_returns_none(monkeypatch, qapp):
     calls = []
 
     def cancel(*args):
@@ -61,7 +72,7 @@ def test_cancelled_assignment_returns_none(monkeypatch, qapp, kind):
         return "", ""
 
     monkeypatch.setattr(QFileDialog, "getOpenFileName", cancel)
-    assert DialogService().choose_button_assignment(kind) is None
+    assert DialogService().choose_button_assignment("sound") is None
     assert len(calls) == 1
 
 
