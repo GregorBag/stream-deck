@@ -214,7 +214,7 @@ def test_card_clicks_activate_once_and_keep_nested_actions_separate(qtbot, stage
     calls = [*recorder.calls, ("sound_import", 0, "effect"), ("save_preset",)]
     browser.element(f"{pad} .sound-assignment", "el.click()")
     browser.change(f"{pad} .sound-assignment", "effect")
-    browser.click('.pad[data-index="1"] small')
+    browser.click('.pad[data-index="1"] .pad-head')
     browser.click('.preset[data-index="1"] .preset-head small')
     browser.click('.preset[data-index="2"] .preset-head small')
     browser.click("#save")

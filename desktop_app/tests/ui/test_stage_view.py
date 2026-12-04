@@ -63,11 +63,16 @@ def test_top_sound_names_keep_their_full_line_during_playback(qtbot, stage_brows
     view = StageView(CallbackRecorder().callbacks())
     qtbot.addWidget(view.widget)
     stored = make_stored_configuration()
-    panel = replace(stored.active, sound_buttons=(SoundButtonConfig("intro.mp3", "spongebob-fail"),) * 8)
+    buttons = [SoundButtonConfig("intro.mp3", "spongebob-fail")] * 8
+    buttons[1] = SoundButtonConfig(display_name="Робот", voice_effect="robot")
+    panel = replace(stored.active, sound_buttons=tuple(buttons))
     view.render(replace(stored, active=panel))
     view.widget.resize(width, height)
     view.widget.show()
     page = stage_browser(view.widget)
+    page.expect('.pad[data-index="6"] small', "el.textContent", "Звук")
+    page.expect('.pad[data-index="1"] small', "el.textContent", "Голосовой эффект")
+    border = page.element(".pad", "getComputedStyle(el).borderColor")
     names = """[...document.querySelectorAll('.pad .sound-name')].slice(0, 2).map(name => {
         const box = name.getBoundingClientRect();
         const range = document.createRange();
@@ -99,8 +104,13 @@ def test_top_sound_names_keep_their_full_line_during_playback(qtbot, stage_brows
     before_paint = painted_text_rows("#212630")
     assert all(max(rows) > 10 for rows in before_paint)
 
-    view.set_playing_sounds({6, 1})
+    view.set_playing_sounds({6})
+    view.set_active_voice_effect(1)
     page.expect(".pad .playing-label", "el.hidden", False)
+    page.expect(".pad", "getComputedStyle(el).borderColor", border)
+    page.expect('.pad[data-index="1"]', "getComputedStyle(el).borderColor", border)
+    header_width, content_width = page.element('.pad[data-index="1"] .pad-head', "[el.clientWidth, el.scrollWidth]")
+    assert content_width <= header_width
     after = page.evaluate(names)
     assert after == before
     assert all(above >= 1 and below >= 1 for _, above, below in after)

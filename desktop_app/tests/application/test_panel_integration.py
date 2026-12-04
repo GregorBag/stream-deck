@@ -383,22 +383,22 @@ def test_voice_effect_card_updates_button_lights_and_configuration(qtbot, tmp_pa
         qtbot.waitUntil(lambda: latest_button_colors() == (ready, ready))
 
         first, second = '.pad[data-index="0"]', '.pad[data-index="1"]'
-        browser.expect(first, "el.classList.contains('effect-ready')", True)
+        browser.expect(f"{first} .playing-label", "el.hidden", True)
         browser.expect(f"{first} .sound-name", "el.getAttribute('aria-pressed')", "false")
         browser.click(f"{first} small")
         qtbot.waitUntil(lambda: latest_button_colors() == (active, ready))
-        browser.expect(first, "el.classList.contains('effect-active')", True)
+        browser.expect(f"{first} .playing-label", "el.hidden", False)
         browser.expect(f"{first} .sound-name", "el.getAttribute('aria-pressed')", "true")
         assert running.audio_routing_service.voice_effect == VoiceEffectSettings("echo", -5)
 
         browser.click(f"{second} small")
         qtbot.waitUntil(lambda: latest_button_colors() == (ready, active))
-        browser.expect(first, "el.classList.contains('effect-ready') && !el.classList.contains('effect-active')", True)
-        browser.expect(second, "el.classList.contains('effect-active')", True)
+        browser.expect(f"{first} .playing-label", "el.hidden", True)
+        browser.expect(f"{second} .playing-label", "el.hidden", False)
 
         browser.click(f"{second} small")
         qtbot.waitUntil(lambda: latest_button_colors() == (ready, ready))
-        browser.expect(second, "el.classList.contains('effect-ready') && !el.classList.contains('effect-active')", True)
+        browser.expect(f"{second} .playing-label", "el.hidden", True)
         assert running.audio_routing_service.voice_effect is None
     finally:
         running.close()

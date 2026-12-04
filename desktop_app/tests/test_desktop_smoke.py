@@ -274,15 +274,17 @@ def test_programmable_button_assigns_effect_and_toggles_it(qtbot, tmp_path, monk
         ])
         browser.change(assignment, "effect")
         play = f'{pad} [data-action="play"]'
-        browser.expect(play, "el.textContent", "Без эффекта")
+        browser.expect(play, "el.textContent", "Смена тона")
         browser.expect(assignment, "el.selectedOptions[0].text", "Заменить")
-        browser.expect(pad, "el.classList.contains('effect-ready')", True)
+        browser.expect(f"{pad} small", "el.textContent", "Голосовой эффект")
+        border = browser.element(pad, "getComputedStyle(el).borderColor")
         browser.click(play)
         browser.expect(play, "el.getAttribute('aria-pressed')", "true")
-        browser.expect(pad, "el.classList.contains('effect-active') && !el.classList.contains('playing')", True)
+        browser.expect(f"{pad} .playing-label", "el.hidden", False)
+        browser.expect(pad, "getComputedStyle(el).borderColor", border)
         browser.click(play)
         browser.expect(play, "el.getAttribute('aria-pressed')", "false")
-        browser.expect(pad, "el.classList.contains('effect-ready') && !el.classList.contains('effect-active')", True)
+        browser.expect(f"{pad} .playing-label", "el.hidden", True)
         assert running.audio_routing_service.effect_changes == [VoiceEffectSettings("pitch", 3), None]
     finally:
         running.close()

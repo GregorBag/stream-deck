@@ -88,7 +88,8 @@ function soundPad(index, mixer) {
   const clear = card.querySelector("[data-action=clear]");
   const assignment = card.querySelector(".sound-assignment");
   const number = mixer.state.sounds[index].number;
-  card.querySelector("small").textContent = "Кнопка " + number;
+  const description = card.querySelector("small");
+  const indicator = card.querySelector(".playing-label");
   clear.setAttribute("aria-label", "Очистить назначение кнопки " + number);
   card.addEventListener("click", event => {
     if (!play.disabled && !event.target.closest("button, select")) play.click();
@@ -99,14 +100,16 @@ function soundPad(index, mixer) {
     if (kind) mixer.import_sound(index, kind);
   });
   return (sound, playing, effectActive) => {
+    const active = sound.voice_effect ? effectActive : playing;
     card.classList.toggle("empty", !sound.assigned);
-    card.classList.toggle("playing", !sound.voice_effect && playing);
-    card.classList.toggle("effect-ready", sound.voice_effect && !effectActive);
-    card.classList.toggle("effect-active", sound.voice_effect && effectActive);
-    const indicator = card.querySelector(".playing-label");
-    indicator.hidden = !(sound.voice_effect ? effectActive : playing);
-    indicator.querySelector(".long-label").textContent = sound.voice_effect ? "Эффект включён" : "Воспроизводится";
-    indicator.querySelector(".short-label").textContent = sound.voice_effect ? "Включён" : "Играет";
+    card.classList.toggle("active", active);
+    const kind = sound.voice_effect ? "Голосовой эффект" : "Звук";
+    description.textContent = sound.assigned ? kind : "";
+    indicator.hidden = !active;
+    const status = sound.voice_effect ? "Эффект включён" : "Воспроизводится";
+    indicator.setAttribute("aria-label", status);
+    indicator.querySelector(".long-label").textContent = status;
+    indicator.querySelector(".short-label").textContent = sound.voice_effect ? "✓" : "Играет";
     play.textContent = sound.name;
     if (sound.voice_effect) {
       play.setAttribute("aria-label", "Переключить эффект голоса: " + sound.name);

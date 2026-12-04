@@ -33,7 +33,8 @@ def configuration_state(stored: StoredConfiguration, audio_states: tuple[Channel
             "icon_name": f"{base_icon}_muted" if channel.muted else base_icon,
         })
     sounds = [
-        {"index": index, "number": SOUND_BUTTON_NUMBERS[index], "name": sound.display_name or "Пусто",
+        {"index": index, "number": SOUND_BUTTON_NUMBERS[index],
+         "name": "Смена тона" if sound.voice_effect == "pitch" else sound.display_name or "Пусто",
          "assigned": sound.assigned, "voice_effect": sound.voice_effect is not None, "accent": "#39d9f4"}
         for index, sound in enumerate(stored.active.sound_buttons)
     ]
