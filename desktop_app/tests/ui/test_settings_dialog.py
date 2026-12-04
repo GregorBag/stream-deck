@@ -140,9 +140,11 @@ def test_lighting_save_and_palette(qtbot, stage_browser, tmp_path, monkeypatch, 
     dialog.widget.resize(width, height)
     page = stage_browser(dialog.widget)
     assert page.evaluate("document.querySelector('main').scrollWidth <= innerWidth")
+    assert page.evaluate("document.querySelector('#lighting h3') === null")
     assert page.evaluate("document.querySelectorAll('#palette button.color').length") == 12
     page.expect("#palette > .color-group:last-child button", "el.id", "perimeter")
     page.expect("#sound_ready", "el.getAttribute('aria-label')", "Звуковая кнопка — Настроена")
+    page.expect("#colors-mute_active", "el.textContent", "Состояние канала")
     page.expect("#voice_effect_active", "el.textContent", "Активен")
     page.expect("#voice_effect_active + #voice_effect_ready", "el.textContent", "Не активен")
     assert page.evaluate("""(() => {

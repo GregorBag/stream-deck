@@ -13,7 +13,6 @@ input[type=checkbox], .settings input { accent-color:var(--accent); }
 .settings .actions button, .settings button { padding:7px 12px; }
 .settings input[type=range] { width:min(65%,340px); vertical-align:middle; }
 .settings #lighting { container:lighting / inline-size; }
-.settings #palette-heading { margin-top:12px; }
 .settings .color-group {
  display:grid; grid-template-columns:10em minmax(0,1fr);
  gap:12px; align-items:start; padding:10px 0;
