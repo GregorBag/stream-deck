@@ -261,6 +261,24 @@ def test_stage_drag_keeps_control_during_external_update(qtbot, stage_browser):
     qtbot.waitUntil(lambda: recorder.calls[-1] == ("volume", 1, 0.0))
 
 
+def test_waiting_application_channel_has_no_status_label(qtbot, stage_browser):
+    from application.audio.models import ChannelAudioUpdate
+
+    view = StageView(CallbackRecorder().callbacks())
+    qtbot.addWidget(view.widget)
+    stored = make_stored_configuration()
+    update = ChannelAudioUpdate(2, .4, False, "unavailable", None, False)
+    view.render(stored, (update,))
+    view.widget.show()
+    page = stage_browser(view.widget)
+    status = '.strip[data-index="2"] .availability'
+    page.expect(status, "el.textContent", "Временно недоступно")
+
+    view.render(stored, (replace(update, availability="waiting"),))
+    page.expect(status, "el.textContent", "")
+    page.expect(status, "getComputedStyle(el).display", "none")
+
+
 def test_preset_uses_device_names_before_next_audio_poll(qtbot, stage_browser):
     from application.audio.models import ChannelAudioUpdate
 

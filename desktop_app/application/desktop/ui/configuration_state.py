@@ -16,19 +16,19 @@ def channel_name(channel):
 def configuration_state(stored: StoredConfiguration, audio_states: tuple[ChannelAudioUpdate, ...]) -> dict:
     states = {state.channel_index: state for state in audio_states}
     channels = []
-    statuses = {"active": "", "waiting": "Ожидание программы", "unavailable": "Временно недоступно"}
     for index, channel in enumerate(stored.active.channels):
         name = channel_name(channel)
         state = states.get(index)
         if state is not None and state.display_name is not None:
             name = state.display_name
+        unavailable = state is not None and state.availability == "unavailable"
         base_icon = "microphone" if channel.channel_kind == "microphone" else "speaker"
         channels.append({
             "index": index, "name": name, "kind": channel.channel_kind,
             "volume": round(channel.volume * 100), "muted": channel.muted,
             "assigned": channel.channel_kind != "unassigned",
             "application_enabled": channel.channel_kind == "application",
-            "availability_text": statuses[state.availability] if state else "",
+            "availability_text": "Временно недоступно" if unavailable else "",
             "accent": "#f448bd",
             "icon_name": f"{base_icon}_muted" if channel.muted else base_icon,
         })
