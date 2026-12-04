@@ -95,28 +95,42 @@ def make_lighting_dialog(qtbot, tmp_path):
     return dialog, controller, repository, errors
 
 
-def test_settings_slider_cursor_stays_on_input(qtbot, stage_browser, tmp_path):
+def test_settings_controls_only_hover_inside_their_own_bounds(qtbot, stage_browser, tmp_path):
+    from PySide6.QtCore import QEvent, QPointF, Qt
+    from PySide6.QtGui import QMouseEvent
+    from PySide6.QtWidgets import QApplication
+
     dialog, *_ = make_lighting_dialog(qtbot, tmp_path)
     page = stage_browser(dialog.widget)
+    target = dialog.widget.focusProxy()
 
-    for slider_id in ("microphone_gain", "sound_gain", "brightness"):
-        cursors = page.element(f"#{slider_id}", """{
+    for control_id in ("port", "input_device", "monitor_device", "microphone_gain", "sound_gain", "brightness"):
+        selector = f"#{control_id}"
+        areas = page.element(selector, """{
             el.scrollIntoView({block: 'center'});
             const rect = el.getBoundingClientRect();
-            const caption = el.labels[0].getBoundingClientRect();
-            const value = el.nextElementSibling.getBoundingClientRect();
+            const caption = document.getElementById(el.getAttribute('aria-labelledby')).getBoundingClientRect();
             const y = rect.top + rect.height / 2;
-            const cursorAt = x => getComputedStyle(document.elementFromPoint(x, y)).cursor;
-            return {
-                slider: cursorAt(rect.left + rect.width / 2),
-                caption: cursorAt(caption.left + 4),
-                gap: cursorAt(rect.left - 8),
-                value: cursorAt(value.left + value.width / 2),
-            };
+            const areas = {control: rect.left + rect.width / 2, caption: caption.left + 4, gap: rect.left - 8};
+            if (el.type === 'range') {
+                const value = el.nextElementSibling.getBoundingClientRect();
+                areas.value = value.left + value.width / 2;
+            }
+            return Object.fromEntries(Object.entries(areas).map(([name, x]) => [name, {
+                point: [x, y], cursor: getComputedStyle(document.elementFromPoint(x, y)).cursor,
+            }]));
         }""")
-        for area in ("gap", "value", "caption"):
-            assert cursors[area] in ("auto", "default"), (slider_id, area, cursors)
-        assert cursors["slider"] == "pointer", slider_id
+        for area, data in areas.items():
+            point = QPointF(*data["point"])
+            QApplication.sendEvent(target, QMouseEvent(
+                QEvent.Type.MouseMove, point, target.mapToGlobal(point),
+                Qt.NoButton, Qt.NoButton, Qt.NoModifier,
+            ))
+            page.expect(selector, "el.matches(':hover')", area == "control")
+            if area != "control":
+                assert data["cursor"] in ("auto", "default"), (control_id, area)
+            elif control_id in ("microphone_gain", "sound_gain", "brightness"):
+                assert data["cursor"] == "pointer", control_id
 
 
 @pytest.mark.parametrize("width,height", [(880,565), (1280,845), (1920,1080)])

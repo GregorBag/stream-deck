@@ -11,10 +11,10 @@
 <label>R<input id="red" type="number" min="0" max="255"></label><label>G<input id="green" type="number" min="0" max="255"></label><label>B<input id="blue" type="number" min="0" max="255"></label></div></div>
 <div id="preset" hidden><label>Слот<select id="slot"></select></label><label>Название<input id="name"></label></div>
 <div id="voice-effect" hidden>
-<div class="effect-field"><label for="effect-kind" class="effect-caption">Эффект</label><select id="effect-kind"></select></div>
+<div class="effect-field"><span id="effect-kind-caption" class="effect-caption">Эффект</span><select id="effect-kind" aria-labelledby="effect-kind-caption"></select></div>
 <div class="pitch-control">
-<div class="pitch-heading"><label for="effect-pitch" class="effect-caption">Высота голоса</label><output id="effect-pitch-value" for="effect-pitch"></output></div>
-<input id="effect-pitch" type="range" step="1">
+<div class="pitch-heading"><span id="effect-pitch-caption" class="effect-caption">Высота голоса</span><output id="effect-pitch-value" for="effect-pitch"></output></div>
+<input id="effect-pitch" type="range" step="1" aria-labelledby="effect-pitch-caption">
 </div>
 </div>
 <div id="application" hidden><h2 id="catalog-title"></h2><input id="search" placeholder="Название программы" aria-label="Найти программу" hidden>

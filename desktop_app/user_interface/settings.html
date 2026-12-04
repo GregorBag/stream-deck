@@ -3,16 +3,17 @@
 <title>Настройки · DJ Poltorashka</title><link rel="stylesheet" href="styles/stage.css"><link rel="stylesheet" href="styles/panel.css">
 <script defer src="qrc:///qtwebchannel/qwebchannel.js"></script><script defer src="scripts/settings.js"></script></head>
 <body class="settings"><header><h1>Настройки приложения</h1></header><main>
-<section id="connection"><h2>Подключение панели</h2><label class="row" for="port"><span>Порт</span><span><select id="port"></select></span></label>
+<section id="connection"><h2>Подключение панели</h2><div class="row"><span id="port-caption">Порт</span><span><select id="port" aria-labelledby="port-caption"></select></span></div>
 <div class="row"><p id="panel-status" role="status"></p><div class="actions"><button id="refresh">Обновить</button><button id="connect">Подключить</button><button id="disconnect">Отключить</button></div></div></section>
 <section id="routing"><h2>Виртуальный микрофон</h2>
-<label class="row" for="input_device"><span>Физический микрофон</span><span><select id="input_device"></select></span></label><label class="row" for="monitor_device"><span>Мониторинг звуков</span><span><select id="monitor_device"></select></span></label>
-<div class="row"><label class="slider-label" for="microphone_gain">Громкость микрофона</label><span><input type="range" id="microphone_gain" min="0" max="100"> <output for="microphone_gain"></output></span></div>
-<div class="row"><label class="slider-label" for="sound_gain">Громкость звуков</label><span><input type="range" id="sound_gain" min="0" max="100"> <output for="sound_gain"></output></span></div>
+<div class="row"><span id="input_device-caption">Физический микрофон</span><span><select id="input_device" aria-labelledby="input_device-caption"></select></span></div>
+<div class="row"><span id="monitor_device-caption">Мониторинг звуков</span><span><select id="monitor_device" aria-labelledby="monitor_device-caption"></select></span></div>
+<div class="row"><span id="microphone_gain-caption">Громкость микрофона</span><span><input type="range" id="microphone_gain" min="0" max="100" aria-labelledby="microphone_gain-caption"> <output for="microphone_gain"></output></span></div>
+<div class="row"><span id="sound_gain-caption">Громкость звуков</span><span><input type="range" id="sound_gain" min="0" max="100" aria-labelledby="sound_gain-caption"> <output for="sound_gain"></output></span></div>
 <p id="microphone-status" role="status"></p></section>
 <section id="lighting"><h2>Подсветка панели</h2>
-<div class="row"><label class="slider-label" for="brightness">Общая яркость</label>
-<div class="brightness-controls"><input type="range" id="brightness" min="0" max="50">
+<div class="row"><span id="brightness-caption">Общая яркость</span>
+<div class="brightness-controls"><input type="range" id="brightness" min="0" max="50" aria-labelledby="brightness-caption">
 <output for="brightness"></output>
 <button type="button" id="brightness-lock" aria-pressed="false" aria-label="Яркость до 100%">
   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">

@@ -1,6 +1,7 @@
 import pytest
-from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QFileDialog
+from PySide6.QtCore import QEvent, QPointF, Qt
+from PySide6.QtGui import QMouseEvent
+from PySide6.QtWidgets import QApplication, QFileDialog
 from pytestqt.qtbot import QtBot
 
 from application.configuration.defaults import (
@@ -39,6 +40,10 @@ def test_effect_assignment_selects_pitch_without_coloration(in_next_dialog):
             "Без эффекта", "Робот", "Рация", "Монстр", "Эхо",
         ])
         page.expect("#effect-kind", "el.value", "pitch")
+        border = page.element("#effect-kind", "{el.blur(); return getComputedStyle(el).borderColor;}")
+        page.element("#effect-kind", "el.focus()")
+        page.expect("#effect-kind", "getComputedStyle(el).outlineStyle", "none")
+        page.expect("#effect-kind", "getComputedStyle(el).borderColor", border)
         page.expect("#effect-pitch-value", "el.value", "Исходная")
         page.change("#effect-pitch", 12, "input")
         page.expect("#effect-pitch-value", "el.value", "+12 полут.")
@@ -62,6 +67,41 @@ def test_effect_assignment_prefills_current_pitch_and_can_be_cancelled(in_next_d
 
     in_next_dialog(cancel)
     assert DialogService().choose_button_assignment("effect", current) is None
+
+
+def test_effect_controls_only_hover_inside_their_own_bounds(dialog_browser):
+    from application.desktop.ui.dialog_service import _VoiceEffectDialog
+
+    dialog = _VoiceEffectDialog(None, None)
+    page = dialog_browser(dialog)
+    caption, value, slider = page.evaluate("""['effect-pitch-caption', 'effect-pitch-value', 'effect-pitch']
+        .map(id => document.getElementById(id).getBoundingClientRect().toJSON())""")
+    assert abs(caption["top"] - value["top"]) <= 1
+    assert abs(caption["left"] - slider["left"]) <= 1
+    assert abs(value["right"] - slider["right"]) <= 1
+    assert slider["top"] > value["bottom"]
+    target = page.view.focusProxy()
+
+    def move_to(selector):
+        point = QPointF(*page.element(selector, """{
+            const r = el.getBoundingClientRect();
+            return [r.x + r.width / 2, r.y + r.height / 2];
+        }"""))
+        move = QMouseEvent(
+            QEvent.Type.MouseMove, point, target.mapToGlobal(point),
+            Qt.MouseButton.NoButton, Qt.MouseButton.NoButton, Qt.KeyboardModifier.NoModifier,
+        )
+        QApplication.sendEvent(target, move)
+        page.expect(selector, "el.matches(':hover')", True)
+
+    for control in ("#effect-kind", "#effect-pitch"):
+        move_to(control)
+        move_to(f"{control}-caption")
+        page.expect(control, "el.matches(':hover')", False)
+
+    move_to("#effect-pitch")
+    move_to("#effect-pitch-value")
+    page.expect("#effect-pitch", "el.matches(':hover')", False)
 
 
 def test_cancelled_sound_assignment_returns_none(monkeypatch, qapp):
