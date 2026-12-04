@@ -3,7 +3,7 @@
 input[type=checkbox], .settings input { accent-color:var(--accent); }
 .settings-page { overflow:hidden; }
 .settings { display:block; height:100vh; min-height:0; overflow-y:auto; scrollbar-gutter:stable; scrollbar-color:var(--line) var(--bg); }
-.settings main { display:block; padding:0 30px 24px; }
+.settings main { display:block; padding:14px 30px 24px; }
 .settings section { margin:0 0 14px; padding:18px 22px; background:var(--panel); border:1px solid var(--line); border-radius:8px; }
 .settings h2::after { display:none; }
 .settings .row { display:grid; grid-template-columns:190px minmax(0,1fr); align-items:center; gap:14px; }
@@ -53,6 +53,6 @@ input[type=checkbox], .settings input { accent-color:var(--accent); }
 .settings #brightness-lock[aria-pressed="true"] { border-color:var(--accent); }
 .settings #brightness-lock[aria-pressed="true"] circle { fill:currentColor; }
 @media(max-width:1090px) {
- .settings main { padding:0 16px 16px; }
+ .settings main { padding:10px 16px 16px; }
  .settings section { padding:14px 16px; }
 }

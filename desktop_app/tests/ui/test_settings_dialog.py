@@ -56,6 +56,7 @@ def test_audio_settings_and_refresh(qtbot, stage_browser, monkeypatch):
     dialog, controller = make_dialog(qtbot)
     dialog.open()
     page = stage_browser(dialog.widget)
+    assert page.evaluate("document.querySelector('h1') === null")
     page.expect("#input_device", "el.value", "02")
     assert page.element("#input_device", "el.options[1].text !== el.options[2].text")
     page.expect("#monitor_device", "el.value", "")
@@ -208,7 +209,7 @@ def test_settings_hover_at_bottom_keeps_labels_still(qtbot, stage_browser, tmp_p
     page = stage_browser(dialog.widget)
     page.element("body", "el.scrollTop = el.scrollHeight")
     page.expect("body", "Math.abs(el.scrollHeight - el.clientHeight - el.scrollTop) <= 1", True)
-    page.expect("header", "el.getBoundingClientRect().bottom < 0", True)
+    page.expect("body", "el.scrollTop > 0", True)
     page.expect("#autostart", "el.getBoundingClientRect().bottom <= innerHeight", True)
     geometry = """[document.body.scrollTop, ...Array.from(document.querySelectorAll('#palette button, #palette h4, #calibration-action'),
         el => { const r = el.getBoundingClientRect(); return [r.x, r.y, r.width, r.height] })]"""

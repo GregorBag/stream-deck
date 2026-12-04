@@ -13,10 +13,10 @@
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body { margin: 0; height: 100vh; min-height: 690px; display: flex; flex-direction: column; }
-header, footer { display: flex; align-items: center; justify-content: space-between; padding: 24px 30px; gap: 12px; }
+footer { display: flex; align-items: center; gap: 12px; }
 h1, h2, h3, p { margin: 0; }
 h1 { font: 700 38px/1.1 Bahnschrift, "Segoe UI", sans-serif; letter-spacing: -1px; }
-header p { margin-top: 6px; color: var(--sub); }
+#connection-error { margin: 8px 30px 0; color: var(--sub); }
 button, select { font: inherit; font-size: 13px; color: inherit; background: var(--panel); border: 1px solid var(--line); border-radius: 5px; padding: 5px 8px; }
 button { cursor: pointer; }
 button:hover:enabled, select:hover { border-color: var(--accent); }
@@ -55,6 +55,7 @@ input.horizontal-slider::-webkit-slider-thumb {
 }
 #save { background: var(--accent); color: #172111; font-weight: 650; padding: 10px 15px; }
 main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(304px,1.1fr) minmax(0,2.95fr) minmax(174px,.85fr); gap: 16px; padding: 0 30px 20px; }
+.configuration-main { padding-top: 12px; }
 section { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 h2 { display: flex; align-items: center; gap: 10px; font-size: 19px; letter-spacing: -.45px; }
 h2::after { content: ""; height: 1px; background: var(--line); flex: 1; }
@@ -124,13 +125,14 @@ select { width: 100%; padding-inline: 3px; }
 footer { border-top: 1px solid var(--line); padding: 7px 30px; justify-content: flex-end; }
 @media (max-width: 1090px), (max-height: 690px) {
   body { min-height: 495px; }
-  header { padding: 7px 16px; }
-  header p { margin-top: 2px; font-size: 13px; }
+  #connection-error { margin-inline: 16px; font-size: 13px; }
   h1 { font-size: 27px; }
   main { grid-template-columns: 260px minmax(0,1fr); grid-template-rows: minmax(0,1fr) auto; padding: 0 16px 10px; gap: 8px 12px; }
+  .configuration-main { padding-top: 7px; }
   section, #sounds, #presets { gap: 5px; }
   h2 { font-size: 16px; }
   .memory { grid-column: 1/-1; }
+  .memory #save { align-self: flex-end; padding-block: 6px; }
   #presets { grid-template: auto / repeat(4,minmax(0,1fr)); }
   article { padding: 7px; gap: 3px; }
   #sounds { grid-template-rows: repeat(4,minmax(min-content,1fr)); }

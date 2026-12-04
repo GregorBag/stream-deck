@@ -58,6 +58,27 @@ def test_all_stage_controls_dispatch_their_own_slot(qtbot, stage_browser):
     expect_call("save_preset")
 
 
+def test_presets_with_voice_effects_fit_in_compact_configuration(qtbot, stage_browser):
+    view = StageView(CallbackRecorder().callbacks())
+    qtbot.addWidget(view.widget)
+    stored = make_stored_configuration()
+    button = SoundButtonConfig(display_name="Робот", voice_effect="robot")
+    panel = replace(stored.active, sound_buttons=(button, *stored.active.sound_buttons[1:]))
+    view.render(replace(stored, active=panel, presets=(PresetConfig("Эфир", panel),) * 4))
+    view.widget.resize(880, 495)
+    view.widget.show()
+    page = stage_browser(view.widget)
+    page.expect(".preset .summary", "el.innerText.endsWith('Эффектов голоса: 1')", True)
+    assert page.evaluate("document.querySelector('h1') === null")
+    assert page.evaluate("""(() => {
+        const presets = document.getElementById('presets').getBoundingClientRect();
+        const save = document.querySelector('.memory #save').getBoundingClientRect();
+        const top = document.querySelector('main h2').getBoundingClientRect().top;
+        return top <= 12 && save.top >= presets.bottom && save.bottom <= innerHeight;
+    })()""")
+    assert page.evaluate("document.documentElement.scrollHeight <= innerHeight")
+
+
 @pytest.mark.parametrize("width,height", [(880, 515), (1280, 765), (1920, 1080)])
 def test_top_sound_names_keep_their_full_line_during_playback(qtbot, stage_browser, width, height):
     view = StageView(CallbackRecorder().callbacks())
