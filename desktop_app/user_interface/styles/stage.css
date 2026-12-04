@@ -107,7 +107,8 @@ select { width: 100%; padding-inline: 3px; }
 .pad.empty, .preset.empty { background: transparent; border-style: dashed; }
 .pad.active, .preset.chosen { background: #283328; }
 .preset.chosen { border-color: var(--accent); }
-.sound-name { display: block; flex: none; text-align: left; border: 0; padding: 2px 0; background: transparent; font-size: 16px; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sound-name { display: block; flex: none; text-align: left; border: 0; padding: 2px 0; background: transparent; font-size: 16px; font-weight: 650; line-height: 1.2; }
+.sound-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; }
 .pad:not(.empty), .preset:not(.empty, .chosen) { cursor: pointer; }
 .playing-label, .active-mark { font-size: 12px; }
 .pad-head { display: flex; align-items: center; justify-content: space-between; gap: 3px; white-space: nowrap; font-size: 12px; min-height: 1.35em; }
@@ -136,7 +137,7 @@ footer { border-top: 1px solid var(--line); padding: 7px 30px; justify-content: 
   .memory #save { align-self: flex-end; padding-block: 6px; }
   #presets { grid-template: auto / repeat(4,minmax(0,1fr)); }
   article { padding: 7px; gap: 3px; }
-  #sounds { grid-template-rows: repeat(4,minmax(min-content,1fr)); }
+  #sounds { min-height: 0; overflow-y: auto; scrollbar-color: var(--line) var(--bg); grid-template-rows: repeat(4,minmax(min-content,1fr)); }
   .pad { padding: 5px 6px; gap: 1px; }
   .pad .actions button, .actions .sound-assignment { padding: 1px 4px; font-size: 12px; }
   .actions .sound-assignment { height: 20px; }

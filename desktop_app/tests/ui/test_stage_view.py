@@ -80,6 +80,32 @@ def test_presets_with_voice_effects_fit_in_compact_configuration(qtbot, stage_br
     assert page.evaluate("document.documentElement.scrollHeight <= innerHeight")
 
 
+def test_sound_names_wrap_to_three_lines_in_compact_configuration(qtbot, stage_browser):
+    recorder = CallbackRecorder()
+    view = StageView(recorder.callbacks())
+    qtbot.addWidget(view.widget)
+    stored = make_stored_configuration()
+    long_name = "ОченьДлинноеНазваниеБезПробелов" * 4
+    buttons = (SoundButtonConfig("short.mp3", "Мяу"),) + (SoundButtonConfig("long.mp3", long_name),) * 7
+    view.render(replace(stored, active=replace(stored.active, sound_buttons=buttons)))
+    view.widget.resize(880, 495)
+    view.widget.show()
+    page = stage_browser(view.widget)
+
+    lines = "Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight))"
+    page.expect('.pad[data-index="0"] .sound-title', lines, 1)
+    page.expect('.pad[data-index="1"] .sound-title', lines, 3)
+    page.expect('.pad[data-index="1"] .sound-title', "el.textContent", long_name)
+    assert page.evaluate("""Array.from(document.querySelectorAll('.pad')).every(pad => {
+        const title = pad.querySelector('.sound-title').getBoundingClientRect();
+        const actions = pad.querySelector('.actions').getBoundingClientRect();
+        return title.bottom <= actions.top && actions.bottom <= pad.getBoundingClientRect().bottom;
+    })""")
+    assert page.evaluate("document.querySelector('#sounds').getBoundingClientRect().bottom <= document.querySelector('.memory').getBoundingClientRect().top")
+    page.click('.pad[data-index="7"] .sound-name')
+    qtbot.waitUntil(lambda: recorder.calls == [("play", 7)])
+
+
 @pytest.mark.parametrize("width,height", [(880, 515), (1280, 765), (1920, 1080)])
 def test_top_sound_names_keep_their_full_line_during_playback(qtbot, stage_browser, width, height):
     view = StageView(CallbackRecorder().callbacks())

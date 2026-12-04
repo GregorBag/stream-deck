@@ -85,6 +85,7 @@ function channelStrip(index, mixer) {
 function soundPad(index, mixer) {
   const card = makeCard("sound-template", "sounds", index, mixer);
   const play = card.querySelector("[data-action=play]");
+  const soundTitle = play.querySelector(".sound-title");
   const clear = card.querySelector("[data-action=clear]");
   const assignment = card.querySelector(".sound-assignment");
   const number = mixer.state.sounds[index].number;
@@ -112,7 +113,7 @@ function soundPad(index, mixer) {
     statusDot.hidden = !sound.voice_effect;
     longLabel.hidden = shortLabel.hidden = sound.voice_effect;
     indicator.setAttribute("aria-label", sound.voice_effect ? "Эффект включён" : "Воспроизводится");
-    play.textContent = sound.name;
+    soundTitle.textContent = sound.name;
     if (sound.voice_effect) {
       play.setAttribute("aria-label", "Переключить эффект голоса: " + sound.name);
       play.setAttribute("aria-pressed", effectActive);
