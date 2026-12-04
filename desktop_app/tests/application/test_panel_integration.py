@@ -406,7 +406,18 @@ def test_voice_effect_card_updates_button_lights_and_configuration(qtbot, tmp_pa
 
 
 def test_emulated_fader_waits_for_pickup_and_keeps_physical_position_on_preset_change(qtbot, tmp_path, monkeypatch, stage_browser):
-    running, _ = build_running(qtbot, tmp_path, monkeypatch)
+    running, transports = build_running(qtbot, tmp_path, monkeypatch)
+
+    def mute_colors():
+        return [
+            message.colors[16:20]
+            for data in transports[0].sent
+            for message in StreamDecoder().feed(data).messages
+            if isinstance(message, LedUpdate)
+        ]
+
+    yellow = ((128, 108, 0), (0, 0, 0), (0, 0, 0), (0, 0, 0))
+    green = ((0, 128, 0), *yellow[1:])
     try:
         running.controller.set_volume(0, 0.7)
         running.configuration_service.save_active_to_preset(1, "Первый")
@@ -416,13 +427,20 @@ def test_emulated_fader_waits_for_pickup_and_keeps_physical_position_on_preset_c
         connect_emulator(qtbot, running, stage_browser)
         qtbot.waitUntil(lambda: running.panel_coordinator.latest_state is not None)
         assert running.panel_coordinator.latest_state.sliders[0] == 0
+        qtbot.waitUntil(lambda: yellow in mute_colors())
+        first_flash = mute_colors().index(yellow)
+        qtbot.waitUntil(lambda: green in mute_colors()[first_flash + 1:])
+        qtbot.waitUntil(lambda: yellow in mute_colors()[first_flash + 1:])
         running.panel_coordinator.move_emulated_slider(0, round(0.4 * 1023))
         qtbot.waitUntil(lambda: running.panel_coordinator.latest_state.sliders[0] == round(0.4 * 1023))
         assert running.configuration_service.stored_configuration.active.channels[0].volume == 0.7
         running.panel_coordinator.move_emulated_slider(0, round(0.69 * 1023))
         qtbot.waitUntil(lambda: abs(running.configuration_service.stored_configuration.active.channels[0].volume - 0.69) < 0.001)
+        qtbot.waitUntil(lambda: mute_colors()[-1] == green)
+        before_switch = len(mute_colors())
         running.panel_coordinator.press_emulated_button(15)
         qtbot.waitUntil(lambda: running.configuration_service.stored_configuration.active_preset_slot == 4)
+        qtbot.waitUntil(lambda: yellow in mute_colors()[before_switch:])
         assert running.configuration_service.stored_configuration.active.channels[0].volume == 0.2
         assert running.panel_coordinator.latest_state.sliders[0] == round(0.69 * 1023)
         running.panel_coordinator.move_emulated_slider(0, round(0.4 * 1023))
@@ -430,5 +448,9 @@ def test_emulated_fader_waits_for_pickup_and_keeps_physical_position_on_preset_c
         assert running.configuration_service.stored_configuration.active.channels[0].volume == 0.2
         running.panel_coordinator.move_emulated_slider(0, round(0.21 * 1023))
         qtbot.waitUntil(lambda: abs(running.configuration_service.stored_configuration.active.channels[0].volume - 0.21) < 0.001)
+        qtbot.waitUntil(lambda: mute_colors()[-1] == green)
+        after_pickup = len(mute_colors())
+        qtbot.wait(1100)
+        assert yellow not in mute_colors()[after_pickup:]
     finally:
         running.close()

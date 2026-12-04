@@ -394,6 +394,14 @@ class AppController:
         for fader in self._faders:
             fader.arm()
 
+    @property
+    def waiting_faders(self) -> frozenset[int]:
+        return frozenset(
+            index
+            for index, (channel, fader) in enumerate(zip(self._active_configuration.channels, self._faders))
+            if channel.channel_kind != "unassigned" and fader.direction(channel.volume) is not None
+        )
+
     def handle_panel_connection_status(self, status) -> None:
         connected = status.code == "connected"
         if connected != self._physical_connected:

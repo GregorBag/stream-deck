@@ -3,7 +3,10 @@
 from dataclasses import dataclass
 
 from application.configuration.models import StoredConfiguration
-from panel.host.lighting import LightingSettings, standby_white_level
+from panel.host.lighting import LightingSettings, RgbColor, standby_white_level
+
+
+_PICKUP_COLOR = RgbColor(255, 215, 0)
 
 
 @dataclass(frozen=True)
@@ -22,6 +25,7 @@ def build_lighting_frame(
     elapsed_ms: int = 0,
     playing_buttons: frozenset[int] = frozenset(),
     active_voice_effect_index: int | None = None,
+    flashing_faders: frozenset[int] = frozenset(),
 ) -> LightingFrame:
     if isinstance(elapsed_ms, bool) or not isinstance(elapsed_ms, int) or elapsed_ms < 0:
         raise ValueError("Время должно быть целым неотрицательным числом миллисекунд")
@@ -43,9 +47,11 @@ def build_lighting_frame(
             colors.append(palette.sound_playing)
         else:
             colors.append(palette.sound_ready)
-    for channel in stored.active.channels:
+    for index, channel in enumerate(stored.active.channels):
         if channel.channel_kind == "unassigned":
             colors.append(palette.mute_unassigned)
+        elif connected and index in flashing_faders:
+            colors.append(_PICKUP_COLOR)
         else:
             colors.append(palette.mute_muted if channel.muted else palette.mute_active)
     for slot, preset in enumerate(stored.presets, 1):
