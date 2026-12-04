@@ -45,7 +45,7 @@
   </template>
   <template id="sound-template">
     <article class="pad">
-      <div class="pad-head"><small></small><span class="playing-label" hidden><span class="long-label">Воспроизводится</span><span class="short-label">Играет</span></span></div>
+      <div class="pad-head"><small></small><span class="playing-label" hidden><span class="status-dot" hidden aria-hidden="true"></span><span class="long-label">Воспроизводится</span><span class="short-label">Играет</span></span></div>
       <button class="sound-name" data-action="play"></button>
       <div class="actions">
         <select class="sound-assignment">
@@ -59,7 +59,7 @@
   </template>
   <template id="preset-template">
     <article class="preset">
-      <div class="preset-head"><small></small><span class="active-mark" hidden>✓ Активен</span></div>
+      <div class="preset-head"><small></small><span class="active-mark" hidden><span class="status-dot" aria-hidden="true"></span>Активен</span></div>
       <h3></h3><div class="summary"></div>
       <div class="actions"><button data-action="load">Загрузить</button><button data-action="edit">✎</button></div>
     </article>

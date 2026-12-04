@@ -281,10 +281,12 @@ def test_programmable_button_assigns_effect_and_toggles_it(qtbot, tmp_path, monk
         browser.click(play)
         browser.expect(play, "el.getAttribute('aria-pressed')", "true")
         browser.expect(f"{pad} .playing-label", "el.hidden", False)
+        browser.expect(f"{pad} .status-dot", "el.getClientRects().length > 0 && getComputedStyle(el).backgroundColor", "rgb(169, 233, 90)")
         browser.expect(pad, "getComputedStyle(el).borderColor", border)
         browser.click(play)
         browser.expect(play, "el.getAttribute('aria-pressed')", "false")
         browser.expect(f"{pad} .playing-label", "el.hidden", True)
+        browser.expect(f"{pad} .status-dot", "el.getClientRects().length", 0)
         assert running.audio_routing_service.effect_changes == [VoiceEffectSettings("pitch", 3), None]
     finally:
         running.close()

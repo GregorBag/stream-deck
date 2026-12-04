@@ -279,3 +279,6 @@ def test_preset_uses_device_names_before_next_audio_poll(qtbot, stage_browser):
     page.expect(".strip:first-child h3", "el.textContent", "Студийный USB")
     page.expect(".strip:last-child h3", "el.textContent", "Динамики USB")
     page.expect(".strip:last-child output", "el.textContent", "65")
+    page.expect(".preset.chosen .active-mark", "el.textContent", "Активен")
+    page.expect(".preset.chosen .status-dot", "el.getClientRects().length > 0 && getComputedStyle(el).backgroundColor", "rgb(169, 233, 90)")
+    assert page.evaluate("Array.from(document.querySelectorAll('.preset .status-dot')).filter(el => el.getClientRects().length).length") == 1

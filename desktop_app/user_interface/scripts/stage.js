@@ -90,6 +90,9 @@ function soundPad(index, mixer) {
   const number = mixer.state.sounds[index].number;
   const description = card.querySelector("small");
   const indicator = card.querySelector(".playing-label");
+  const statusDot = indicator.querySelector(".status-dot");
+  const longLabel = indicator.querySelector(".long-label");
+  const shortLabel = indicator.querySelector(".short-label");
   clear.setAttribute("aria-label", "Очистить назначение кнопки " + number);
   card.addEventListener("click", event => {
     if (!play.disabled && !event.target.closest("button, select")) play.click();
@@ -106,10 +109,9 @@ function soundPad(index, mixer) {
     const kind = sound.voice_effect ? "Голосовой эффект" : "Звук";
     description.textContent = sound.assigned ? kind : "";
     indicator.hidden = !active;
-    const status = sound.voice_effect ? "Эффект включён" : "Воспроизводится";
-    indicator.setAttribute("aria-label", status);
-    indicator.querySelector(".long-label").textContent = status;
-    indicator.querySelector(".short-label").textContent = sound.voice_effect ? "✓" : "Играет";
+    statusDot.hidden = !sound.voice_effect;
+    longLabel.hidden = shortLabel.hidden = sound.voice_effect;
+    indicator.setAttribute("aria-label", sound.voice_effect ? "Эффект включён" : "Воспроизводится");
     play.textContent = sound.name;
     if (sound.voice_effect) {
       play.setAttribute("aria-label", "Переключить эффект голоса: " + sound.name);

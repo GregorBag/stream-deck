@@ -94,7 +94,8 @@ select { width: 100%; padding-inline: 3px; }
 .summary { white-space:pre-line; }
 .availability:empty, footer:empty { display:none; }
 .availability { min-height: 1.35em; text-align: center; }
-.active-mark, .playing-label { color: var(--accent); font-weight: 600; }
+.active-mark, .playing-label { display: inline-flex; align-items: center; gap: 4px; color: var(--accent); font-weight: 600; }
+.status-dot { width: 8px; height: 8px; flex: none; border-radius: 50%; background: currentColor; }
 .mute { min-height: 32px; font-weight: 600; }
 .mute svg { width: 16px; height: 16px; vertical-align: middle; margin-right: 4px; }
 .mute:not([aria-pressed=true]) .slash { display: none; }
