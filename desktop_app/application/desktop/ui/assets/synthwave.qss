@@ -124,7 +124,6 @@ QSlider[role="gain"][accent="pink"]::sub-page:horizontal { background: qlineargr
 QSlider[role="gain"]::handle:horizontal { width: 22px; margin: -8px 0; border-radius: 4px; border: 1px solid #8be9fb; background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #227d9d, stop:0.43 #2bbdd7, stop:0.46 #e3fcff, stop:0.54 #e3fcff, stop:0.57 #2bbdd7, stop:1 #227d9d); }
 QSlider[role="gain"][accent="pink"]::handle:horizontal { border-color: #ffb4e4; background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #963c86, stop:0.43 #df51af, stop:0.46 #fff0fa, stop:0.54 #fff0fa, stop:0.57 #df51af, stop:1 #963c86); }
 QSlider[role="gain"]::handle:horizontal:hover { border-color: #ffffff; }
-QSlider[role="gain"]::handle:horizontal:pressed { border-color: #ffffff; background: #e3e9ff; }
 QSlider[role="gain"]::sub-page:horizontal:disabled { background: #35415b; }
 QSlider[role="gain"]::handle:horizontal:disabled { background: #53617e; border-color: #78849e; }
 QLabel[role="gain_value"] { color: #81e6f6; background: #101a30; border: 1px solid #29465f; border-radius: 4px; padding: 5px 0; font-family: "Consolas"; font-size: 15px; }

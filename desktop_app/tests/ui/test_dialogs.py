@@ -1,5 +1,5 @@
 import pytest
-from PySide6.QtCore import QEvent, QPointF, Qt
+from PySide6.QtCore import QEvent, QPoint, QPointF, Qt
 from PySide6.QtGui import QMouseEvent
 from PySide6.QtWidgets import QApplication, QFileDialog
 from pytestqt.qtbot import QtBot
@@ -102,6 +102,60 @@ def test_effect_controls_only_hover_inside_their_own_bounds(dialog_browser):
     move_to("#effect-pitch")
     move_to("#effect-pitch-value")
     page.expect("#effect-pitch", "el.matches(':hover')", False)
+
+
+def test_pitch_slider_reaches_ends_and_keeps_hover_color_when_pressed(qtbot, dialog_browser):
+    from application.desktop.ui.dialog_service import _VoiceEffectDialog
+
+    dialog = _VoiceEffectDialog(None, None)
+    page = dialog_browser(dialog)
+    left, right, y = page.element("#effect-pitch", """{
+        const r = el.getBoundingClientRect();
+        return [r.left, r.right, r.y + r.height / 2];
+    }""")
+    target = page.view.focusProxy()
+
+    def color_near_right_end():
+        image = page.view.grab().toImage()
+        scale = image.devicePixelRatio()
+        return image.pixelColor(round((right - 3) * scale), round(y * scale))
+
+    qtbot.mouseClick(target, Qt.LeftButton, pos=QPoint(round(left + 3), round(y)))
+    page.expect("#effect-pitch", "el.valueAsNumber", -12)
+    page.expect("#effect-pitch", "el.style.getPropertyValue('--slider-progress')", "0%")
+    unfilled = color_near_right_end()
+
+    endpoint = QPoint(round(right - 3), round(y))
+    qtbot.mouseClick(target, Qt.LeftButton, pos=endpoint)
+    page.expect("#effect-pitch", "el.valueAsNumber", 12)
+    page.expect("#effect-pitch", "el.style.getPropertyValue('--slider-progress')", "100%")
+    qtbot.waitUntil(lambda: color_near_right_end() != unfilled)
+
+    def move_pointer(point, buttons=Qt.MouseButton.NoButton):
+        move = QMouseEvent(
+            QEvent.Type.MouseMove, point, target.mapToGlobal(point),
+            Qt.MouseButton.NoButton, buttons, Qt.KeyboardModifier.NoModifier,
+        )
+        QApplication.sendEvent(target, move)
+
+    slider_colors = """['--slider-fill', '--slider-thumb'].map(name => getComputedStyle(el).getPropertyValue(name))"""
+    outside = QPointF(endpoint.x(), 5)
+    move_pointer(outside)
+    page.expect("#effect-pitch", "el.matches(':hover')", False)
+    resting_colors = page.element("#effect-pitch", slider_colors)
+
+    move_pointer(QPointF(endpoint))
+    page.expect("#effect-pitch", "el.matches(':hover')", True)
+    hover_colors = page.element("#effect-pitch", slider_colors)
+    assert all(rest != hover for rest, hover in zip(resting_colors, hover_colors))
+    qtbot.mousePress(target, Qt.LeftButton, pos=endpoint)
+    try:
+        page.expect("#effect-pitch", "el.matches(':active')", True)
+        page.expect("#effect-pitch", slider_colors, hover_colors)
+        move_pointer(outside, Qt.MouseButton.LeftButton)
+        page.expect("#effect-pitch", slider_colors, hover_colors)
+    finally:
+        qtbot.mouseRelease(target, Qt.LeftButton, pos=outside.toPoint())
 
 
 def test_cancelled_sound_assignment_returns_none(monkeypatch, qapp):

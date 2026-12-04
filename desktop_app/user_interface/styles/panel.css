@@ -11,8 +11,7 @@ input[type=checkbox], .settings input { accent-color:var(--accent); }
 .settings p, .settings .row span { overflow-wrap:anywhere; }
 .settings .actions { display:flex; flex-wrap:wrap; justify-content:start; gap:8px; }
 .settings .actions button, .settings button { padding:7px 12px; }
-.settings input[type=range] { width:min(65%,340px); vertical-align:middle; accent-color:var(--accent); }
-.settings input[type=range]:enabled { cursor:pointer; }
+.settings input[type=range] { width:min(65%,340px); vertical-align:middle; }
 .settings #lighting { container:lighting / inline-size; }
 .settings #palette-heading { margin-top:12px; }
 .settings .color-group {

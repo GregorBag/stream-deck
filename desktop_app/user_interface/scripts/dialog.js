@@ -55,6 +55,7 @@ new QWebChannel(qt.webChannelTransport, ({objects: {panel}}) => {
     pitch.max = max_pitch;
     pitch.value = state().pitch;
     pitch.oninput = () => {
+      updateSliderProgress(pitch);
       const value = pitch.valueAsNumber;
       reading.value = value === 0 ? "Исходная" : `${value > 0 ? "+" : "−"}${Math.abs(value)} полут.`;
       pitch.setAttribute("aria-valuetext", reading.value);
@@ -112,8 +113,12 @@ new QWebChannel(qt.webChannelTransport, ({objects: {panel}}) => {
       const app = button("Выбрать программу", () => send("application",{index}), "app-" + index);
       const volume = document.createElement("input"), reading = document.createElement("output");
       volume.type = "range"; volume.id = "volume-" + index;
+      volume.className = "horizontal-slider";
       volume.setAttribute("aria-label", "Громкость канала " + (index + 1));
-      volume.oninput = () => { reading.value = volume.value + "%"; };
+      volume.oninput = () => {
+        updateSliderProgress(volume);
+        reading.value = volume.value + "%";
+      };
       volume.onchange = () => send("volume", {index,value:volume.valueAsNumber});
       const mute = button("Mute", () => send("mute",{index}), "mute-" + index);
       el.append(title, kind, app, reading, volume, mute);

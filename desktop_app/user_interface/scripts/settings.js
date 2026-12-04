@@ -51,6 +51,7 @@ new QWebChannel(qt.webChannelTransport, ({objects: {panel}}) => {
   function level(id, value) {
     const input = byId(id);
     input.value = value;
+    updateSliderProgress(input);
     input.nextElementSibling.value = value + "%";
   }
   let revision = -1;
