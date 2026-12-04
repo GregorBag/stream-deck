@@ -25,33 +25,34 @@ def build_lighting_frame(
 ) -> LightingFrame:
     if isinstance(elapsed_ms, bool) or not isinstance(elapsed_ms, int) or elapsed_ms < 0:
         raise ValueError("Время должно быть целым неотрицательным числом миллисекунд")
+    palette = settings.palette_for(stored.active_preset_slot)
     if connected:
-        perimeter = settings.perimeter.to_rgb(settings.brightness)
+        perimeter = palette.perimeter.to_rgb(settings.brightness)
     else:
         level = standby_white_level(round(255 * settings.brightness), elapsed_ms)
         perimeter = (level, level, level)
     colors = []
     for index, sound in enumerate(stored.active.sound_buttons):
         if not sound.assigned:
-            colors.append(settings.sound_unassigned)
+            colors.append(palette.sound_unassigned)
         elif sound.voice_effect is not None:
             colors.append(
-                settings.voice_effect_active if index == active_voice_effect_index else settings.voice_effect_ready
+                palette.voice_effect_active if index == active_voice_effect_index else palette.voice_effect_ready
             )
         elif index in playing_buttons:
-            colors.append(settings.sound_playing)
+            colors.append(palette.sound_playing)
         else:
-            colors.append(settings.sound_ready)
+            colors.append(palette.sound_ready)
     for channel in stored.active.channels:
         if channel.channel_kind == "unassigned":
-            colors.append(settings.mute_unassigned)
+            colors.append(palette.mute_unassigned)
         else:
-            colors.append(settings.mute_muted if channel.muted else settings.mute_active)
+            colors.append(palette.mute_muted if channel.muted else palette.mute_active)
     for slot, preset in enumerate(stored.presets, 1):
         if preset is None:
-            colors.append(settings.preset_empty)
+            colors.append(palette.preset_empty)
         else:
-            colors.append(settings.preset_active if stored.active_preset_slot == slot else settings.preset_saved)
+            colors.append(palette.preset_active if stored.active_preset_slot == slot else palette.preset_saved)
     return LightingFrame(
         perimeter=(perimeter,) * 8,
         buttons=tuple(color.to_rgb(settings.brightness) for color in colors),

@@ -305,6 +305,10 @@ def build_application(data_root: Path | None = None) -> RunningApplication:
         settings_controller,
         dialogs.show_error,
         main_window.widget,
+        preset_names=lambda: tuple(
+            preset.name if preset is not None else None
+            for preset in configuration_service.stored_configuration.presets
+        ),
     )
     panel_status_consumers.extend((
         settings_controller.handle_panel_connection_status,

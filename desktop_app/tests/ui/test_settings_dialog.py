@@ -83,17 +83,65 @@ def test_audio_settings_and_refresh(qtbot, stage_browser, monkeypatch):
         page.expect("#microphone-status", "el.textContent", "" if code == "active" else message)
 
 
-def make_lighting_dialog(qtbot, tmp_path):
+def make_lighting_dialog(qtbot, tmp_path, *, preset_names=None):
     from types import SimpleNamespace
     from application.controllers.settings_controller import SettingsController
     from panel.host.lighting import LightingSettingsRepository
     repository = LightingSettingsRepository(tmp_path / "lighting.json")
     controller = SettingsController(SimpleNamespace(is_enabled=lambda: False), lighting_repository=repository)
     errors = []
-    dialog = SettingsDialog(controller, lambda *args: errors.append(args))
+    dialog = SettingsDialog(controller, lambda *args: errors.append(args), preset_names=preset_names)
     qtbot.addWidget(dialog.widget)
     dialog.open()
     return dialog, controller, repository, errors
+
+
+def test_slot_palette_can_follow_common_and_restore_custom_colors(qtbot, stage_browser, tmp_path, monkeypatch):
+    from application.desktop.ui.color_dialog import ColorDialog
+    from panel.host.lighting import RgbColor
+
+    dialog, controller, repository, errors = make_lighting_dialog(
+        qtbot, tmp_path, preset_names=lambda: ("Стрим", None, None, None),
+    )
+    page = stage_browser(dialog.widget)
+    page.expect("#lighting_slot", "el.options.length", 5)
+    page.expect("#lighting_slot option:last-child", "el.textContent", "4 · Пусто")
+    page.expect("#lighting_slot option:nth-child(2)", "el.textContent", "1 · Стрим")
+    page.change("#lighting_slot", "1")
+    page.expect("#perimeter", "el.disabled", True)
+    assert page.evaluate("""(() => {
+        const bounds = selector => document.querySelector(selector).getBoundingClientRect();
+        const select = bounds('#lighting_slot');
+        const checkbox = bounds('#lighting-use-common-label');
+        const perimeter = bounds('#perimeter');
+        return Math.abs(select.left - perimeter.left) < 1
+            && Math.abs(select.right - checkbox.right) < 1
+            && Math.abs(checkbox.top + checkbox.height / 2 - perimeter.top - perimeter.height / 2) < 1
+            && getComputedStyle(document.querySelector('#lighting-use-common-label')).fontWeight === '600';
+    })()""")
+    page.click("#lighting_use_common")
+    page.expect("#perimeter", "el.disabled", False)
+    common_color = controller.lighting_settings().perimeter
+    page.expect("#perimeter", "el.value", common_color.to_hex())
+
+    custom_color = RgbColor.parse("#123456")
+
+    def choose(picker):
+        picker.color = custom_color
+        return True
+
+    monkeypatch.setattr(ColorDialog, "run", choose)
+    page.click("#perimeter")
+    page.expect("#perimeter", "el.value", custom_color.to_hex())
+    page.click("#lighting_use_common")
+    page.expect("#perimeter", "el.value", common_color.to_hex())
+    assert repository.load().palette_for(1).perimeter == common_color
+    page.click("#lighting_use_common")
+    page.expect("#perimeter", "el.value", custom_color.to_hex())
+    saved = repository.load()
+    assert saved.palette_for(1).perimeter == custom_color
+    assert saved.palette_for(2).perimeter == saved.perimeter == common_color
+    assert not errors
 
 
 def test_settings_controls_only_hover_inside_their_own_bounds(qtbot, stage_browser, tmp_path):
@@ -105,20 +153,24 @@ def test_settings_controls_only_hover_inside_their_own_bounds(qtbot, stage_brows
     page = stage_browser(dialog.widget)
     target = dialog.widget.focusProxy()
 
-    for control_id in ("port", "input_device", "monitor_device", "microphone_gain", "sound_gain", "brightness"):
+    for control_id in ("port", "input_device", "monitor_device", "microphone_gain", "sound_gain", "brightness", "lighting_slot"):
         selector = f"#{control_id}"
         areas = page.element(selector, """{
             el.scrollIntoView({block: 'center'});
             const rect = el.getBoundingClientRect();
             const caption = document.getElementById(el.getAttribute('aria-labelledby')).getBoundingClientRect();
             const y = rect.top + rect.height / 2;
-            const areas = {control: rect.left + rect.width / 2, caption: caption.left + 4, gap: rect.left - 8};
+            const areas = {
+                control: [rect.left + rect.width / 2, y],
+                caption: [caption.left + 4, caption.top + caption.height / 2],
+                gap: [rect.left - 8, y],
+            };
             if (el.type === 'range') {
                 const value = el.nextElementSibling.getBoundingClientRect();
-                areas.value = value.left + value.width / 2;
+                areas.value = [value.left + value.width / 2, y];
             }
-            return Object.fromEntries(Object.entries(areas).map(([name, x]) => [name, {
-                point: [x, y], cursor: getComputedStyle(document.elementFromPoint(x, y)).cursor,
+            return Object.fromEntries(Object.entries(areas).map(([name, point]) => [name, {
+                point, cursor: getComputedStyle(document.elementFromPoint(...point)).cursor,
             }]));
         }""")
         for area, data in areas.items():
@@ -127,7 +179,11 @@ def test_settings_controls_only_hover_inside_their_own_bounds(qtbot, stage_brows
                 QEvent.Type.MouseMove, point, target.mapToGlobal(point),
                 Qt.NoButton, Qt.NoButton, Qt.NoModifier,
             ))
-            page.expect(selector, "el.matches(':hover')", area == "control")
+            if control_id == "lighting_slot":
+                border = "rgb(169, 233, 90)" if area == "control" else "rgb(71, 80, 92)"
+                page.expect(selector, "getComputedStyle(el).borderTopColor", border)
+            else:
+                page.expect(selector, "el.matches(':hover')", area == "control")
             if area != "control":
                 assert data["cursor"] in ("auto", "default"), (control_id, area)
             elif control_id in ("microphone_gain", "sound_gain", "brightness"):

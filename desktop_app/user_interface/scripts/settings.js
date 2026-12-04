@@ -36,6 +36,9 @@ new QWebChannel(qt.webChannelTransport, ({objects: {panel}}) => {
       colorFields.set(name, button);
       fields.append(button);
     }
+    if (entries[0][0] === "perimeter") {
+      fields.append(byId("lighting-use-common-label"));
+    }
     row.append(heading, fields);
     byId("palette").append(row);
   }
@@ -99,12 +102,16 @@ new QWebChannel(qt.webChannelTransport, ({objects: {panel}}) => {
       lock.title = unlocked ? "Ограничить яркость до 50%" : "Разрешить яркость до 100%";
       byId("brightness").max = unlocked ? 100 : 50;
       level("brightness", s.lighting.brightness);
+      options("lighting_slot", s.lighting.options, s.lighting.slot);
+      byId("lighting-use-common-label").hidden = s.lighting.slot === "";
+      byId("lighting_use_common").checked = s.lighting.use_common;
       for (const [name, button] of colorFields) {
         setColor(button, s.lighting.colors[name]);
+        button.disabled = s.lighting.use_common;
       }
     }
   }
-  for (const id of ["port", "input_device", "monitor_device", "microphone_gain", "sound_gain", "brightness"]) {
+  for (const id of ["port", "input_device", "monitor_device", "microphone_gain", "sound_gain", "brightness", "lighting_slot"]) {
     byId(id).onchange = () => panel.change(id, byId(id).value);
   }
   for (const id of ["microphone_gain", "sound_gain", "brightness"]) {
@@ -116,6 +123,7 @@ new QWebChannel(qt.webChannelTransport, ({objects: {panel}}) => {
     byId(id).onclick = () => panel.change(id, id === "connect" ? byId("port").value : "");
   }
   byId("autostart").onchange = () => panel.change("autostart", String(byId("autostart").checked));
+  byId("lighting_use_common").onchange = () => panel.change("lighting_use_common", String(byId("lighting_use_common").checked));
   byId("calibration-action").onclick = () => panel.change("calibration", panel.state.calibration_step);
   byId("calibration-cancel").onclick = () => panel.change("calibration", "CANCEL");
   byId("brightness-lock").onclick = () => panel.change("brightness_lock", "");

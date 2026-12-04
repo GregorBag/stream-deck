@@ -1,12 +1,14 @@
 """Цвета физической панели и расчёт RGB с ограничением яркости."""
 
-from dataclasses import dataclass, fields
+from dataclasses import dataclass, replace
 import json
 import math
 import os
 from pathlib import Path
 import shutil
 import tempfile
+
+from application.configuration.models import PRESET_COUNT
 
 
 @dataclass(frozen=True)
@@ -65,9 +67,8 @@ COLOR_LABELS = {
 }
 
 
-@dataclass(frozen=True)
-class LightingSettings:
-    brightness: float = 0.5
+@dataclass(frozen=True, kw_only=True)
+class LightingPalette:
     sound_ready: RgbColor = RgbColor(22, 85, 96)
     sound_playing: RgbColor = RgbColor(57, 217, 244)
     sound_unassigned: RgbColor = RgbColor(0, 0, 0)
@@ -82,10 +83,57 @@ class LightingSettings:
     voice_effect_ready: RgbColor = RgbColor(112, 73, 30)
 
     def __post_init__(self) -> None:
-        _validate_brightness(self.brightness)
         for name in COLOR_LABELS:
             if not isinstance(getattr(self, name), RgbColor):
                 raise ValueError(f"{name}: требуется цвет RGB")
+
+    def colors(self) -> dict[str, RgbColor]:
+        return {name: getattr(self, name) for name in COLOR_LABELS}
+
+
+@dataclass(frozen=True)
+class SlotLighting:
+    palette: LightingPalette
+    use_common: bool = False
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.palette, LightingPalette) or type(self.use_common) is not bool:
+            raise ValueError("Некорректная палитра слота пресета")
+
+
+@dataclass(frozen=True)
+class LightingSettings(LightingPalette):
+    brightness: float = 0.5
+    slots: tuple[SlotLighting | None, ...] = (None,) * PRESET_COUNT
+
+    def __post_init__(self) -> None:
+        super().__post_init__()
+        _validate_brightness(self.brightness)
+        if not isinstance(self.slots, tuple) or len(self.slots) != PRESET_COUNT or any(
+            slot is not None and not isinstance(slot, SlotLighting) for slot in self.slots
+        ):
+            raise ValueError(f"Ожидались настройки для {PRESET_COUNT} слотов пресетов")
+
+    def palette_for(self, slot: int | None) -> LightingPalette:
+        custom = self.slots[slot - 1] if slot is not None else None
+        return custom.palette if custom is not None and not custom.use_common else self
+
+    def with_slot(self, slot: int, lighting: SlotLighting) -> "LightingSettings":
+        slots = list(self.slots)
+        slots[slot - 1] = lighting
+        return replace(self, slots=tuple(slots))
+
+
+def _decode_colors(data: dict) -> dict[str, RgbColor]:
+    return {name: RgbColor.parse(data[name]) for name in COLOR_LABELS if name in data}
+
+
+def _decode_slot(data: object) -> SlotLighting | None:
+    if data is None:
+        return None
+    if not isinstance(data, dict):
+        raise ValueError("Ожидалась палитра слота пресета")
+    return SlotLighting(LightingPalette(**_decode_colors(data)), data.get("use_common", False))
 
 
 class LightingSettingsRepository:
@@ -102,11 +150,13 @@ class LightingSettingsRepository:
             data = json.loads(self._path.read_text(encoding="utf-8"))
             if not isinstance(data, dict) or type(data.get("schema_version")) is not int or data.get("schema_version") != 1:
                 raise ValueError("Ожидались настройки подсветки версии 1")
-            values = {}
-            for field in fields(LightingSettings):
-                if field.name in data:
-                    value = data[field.name]
-                    values[field.name] = RgbColor.parse(value) if field.name in COLOR_LABELS else value
+            values = _decode_colors(data)
+            if "brightness" in data:
+                values["brightness"] = data["brightness"]
+            if "slots" in data:
+                if not isinstance(data["slots"], list) or len(data["slots"]) != PRESET_COUNT:
+                    raise ValueError(f"Ожидались настройки для {PRESET_COUNT} слотов пресетов")
+                values["slots"] = tuple(_decode_slot(slot) for slot in data["slots"])
             return LightingSettings(**values)
         except (ValueError, TypeError) as error:
             self._corrupt = True
@@ -125,7 +175,14 @@ class LightingSettingsRepository:
             shutil.copy2(self._path, backup)
             self._corrupt = False
         data = {"schema_version": 1, "brightness": settings.brightness}
-        data.update({name: getattr(settings, name).to_hex() for name in COLOR_LABELS})
+        data.update({name: color.to_hex() for name, color in settings.colors().items()})
+        data["slots"] = [
+            None if slot is None else {
+                "use_common": slot.use_common,
+                **{name: color.to_hex() for name, color in slot.palette.colors().items()},
+            }
+            for slot in settings.slots
+        ]
         temporary_path = None
         try:
             with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=self._path.parent, delete=False) as output:

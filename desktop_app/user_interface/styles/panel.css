@@ -13,10 +13,29 @@ input[type=checkbox], .settings input { accent-color:var(--accent); }
 .settings .actions button, .settings button { padding:7px 12px; }
 .settings input[type=range] { width:min(65%,340px); vertical-align:middle; }
 .settings #lighting { container:lighting / inline-size; }
-.settings .color-group {
+.settings :is(.lighting-palette-row, .color-group) {
  display:grid; grid-template-columns:10em minmax(0,1fr);
  gap:12px; align-items:start; padding:10px 0;
 }
+.settings .lighting-palette-row { align-items:center; padding-bottom:0; }
+.settings .lighting-palette-row > label { cursor:default; }
+.settings .lighting-select { position:relative; min-width:0; }
+.settings .lighting-select::after {
+ content:""; position:absolute; top:50%; right:14px; width:7px; height:7px;
+ border-right:1px solid currentColor; border-bottom:1px solid currentColor;
+ transform:translateY(-75%) rotate(45deg); pointer-events:none; color:var(--sub);
+}
+.settings #lighting_slot {
+ appearance:none; padding-right:34px; min-height:40px;
+ border-color:#47505c; background:#252b34; cursor:pointer;
+}
+.settings .lighting-select:hover #lighting_slot { border-color:var(--accent); background:#2c333d; }
+.settings #lighting_slot:focus-visible { outline:1px solid var(--sub); outline-offset:-3px; }
+.settings #lighting-use-common-label {
+ grid-column:2 / -1; justify-self:end; align-self:center;
+ display:flex; align-items:center; gap:8px; font-weight:600;
+}
+.settings #lighting_use_common { margin:0; }
 .settings .color-group h4 {
  margin:0; padding:12px 0; font-size:16px; line-height:24px;
 }
@@ -34,14 +53,17 @@ input[type=checkbox], .settings input { accent-color:var(--accent); }
 .settings .color::after {
  content:"✎"; font:16px/1 "Segoe UI Symbol",sans-serif; color:var(--accent); opacity:0;
 }
-.settings .color:is(:hover,:focus-visible) { background:#2c333d; border-color:var(--accent); }
-.settings .color:is(:hover,:focus-visible)::after { opacity:1; }
+.settings .color:enabled:is(:hover,:focus-visible) { background:#2c333d; border-color:var(--accent); }
+.settings .color:enabled:is(:hover,:focus-visible)::after { opacity:1; }
 @container lighting (max-width:760px) {
- .settings .color-group { grid-template-columns:1fr; gap:7px; }
+ .settings :is(.lighting-palette-row, .color-group) { grid-template-columns:1fr; gap:7px; }
  .settings .color-group h4 { padding:0; }
 }
 @container lighting (max-width:560px) {
  .settings .colors { grid-template-columns:repeat(auto-fill,minmax(min(100%,175px),1fr)); }
+}
+@container lighting (width < 360px) {
+ .settings #lighting-use-common-label { grid-column:1 / -1; }
 }
 .settings #microphone-status:empty { display:none; }
 .settings .brightness-controls { display:flex; align-items:center; gap:8px; }

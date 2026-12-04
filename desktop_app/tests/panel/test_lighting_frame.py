@@ -2,8 +2,21 @@ from dataclasses import replace
 
 from application.configuration.defaults import create_default_stored_configuration
 from application.configuration.models import PresetConfig, SoundButtonConfig
-from panel.host.lighting import LightingSettings, RgbColor
+from panel.host.lighting import LightingPalette, LightingSettings, RgbColor, SlotLighting
 from panel.host.lighting_frame import build_lighting_frame
+
+
+def test_frame_uses_active_slot_palette_and_common_brightness():
+    stored = create_default_stored_configuration()
+    stored = replace(stored, presets=(
+        PresetConfig("Первый", stored.active), PresetConfig("Второй", stored.active), None, None,
+    ))
+    custom = SlotLighting(LightingPalette(perimeter=RgbColor(100, 40, 20)))
+    settings = LightingSettings(brightness=0.25).with_slot(1, custom)
+    for slot, expected in ((None, settings.perimeter.to_rgb(0.25)), (1, (25, 10, 5)),
+                           (2, settings.perimeter.to_rgb(0.25))):
+        frame = build_lighting_frame(replace(stored, active_preset_slot=slot), settings, connected=True)
+        assert frame.perimeter == (expected,) * 8
 
 
 def test_disconnection_blinks_only_perimeter_at_one_hertz():

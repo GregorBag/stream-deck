@@ -4,10 +4,11 @@ from collections import Counter
 from dataclasses import replace
 
 from PySide6.QtCore import QEvent, QTimer, Slot
+from application.configuration.models import PRESET_COUNT
 from application.desktop.ui.color_dialog import ColorDialog
 
 from application.desktop.web_page import WebPanel
-from panel.host.lighting import COLOR_LABELS
+from panel.host.lighting import COLOR_LABELS, LightingPalette, SlotLighting
 from panel.host.protocol import CalibrationCommand, CalibrationReply
 from panel.host.transport import EMULATOR_PORT
 
@@ -32,7 +33,7 @@ def device_options(devices, selected):
 
 
 class SettingsDialog(WebPanel):
-    def __init__(self, controller, show_error, parent=None):
+    def __init__(self, controller, show_error, parent=None, *, preset_names=None):
         super().__init__("settings.html", "settings_page", dict(
             autostart=False, routing=None, lighting=None, ports=[], port="",
             has_panel=hasattr(controller, "panel_ports"), disconnect=False,
@@ -43,6 +44,8 @@ class SettingsDialog(WebPanel):
         ), parent)
         self._controller = controller
         self._show_error = show_error
+        self._preset_names = preset_names or (lambda: (None,) * PRESET_COUNT)
+        self._lighting_slot = None
         self._brightness_unlocked = False
         self._selected_panel_port = ""
         self._calibration_pending: CalibrationCommand | None = None
@@ -214,6 +217,19 @@ class SettingsDialog(WebPanel):
                     enabled = self.state["autostart"]
             self.update(autostart=enabled)
             self.state_changed.emit()
+        elif action == "lighting_slot":
+            if value in ("", *(str(slot) for slot in range(1, PRESET_COUNT + 1))):
+                self._lighting_slot = int(value) if value else None
+                self._refresh_lighting()
+        elif action == "lighting_use_common" and self._lighting_slot is not None:
+            current = controller.lighting_settings()
+            slot = self._lighting_slot
+            custom = current.slots[slot - 1]
+            use_common = value == "true"
+            if custom is not None:
+                self._save_lighting(current.with_slot(slot, replace(custom, use_common=use_common)))
+            elif not use_common:
+                self._save_lighting(current.with_slot(slot, SlotLighting(LightingPalette(**current.colors()))))
         elif action in ("brightness", "brightness_lock"):
             current = controller.lighting_settings()
             unlocked = self._brightness_unlocked
@@ -252,8 +268,17 @@ class SettingsDialog(WebPanel):
 
     def _lighting_state(self):
         lighting = self._controller.lighting_settings()
-        return dict(brightness=round(lighting.brightness * 100), unlocked=self._brightness_unlocked,
-                    colors={name: getattr(lighting, name).to_hex() for name in COLOR_LABELS})
+        slot = self._lighting_slot
+        palette = lighting.palette_for(slot)
+        options = [dict(value="", text="Общая")]
+        for index, name in enumerate(self._preset_names(), 1):
+            options.append(dict(value=str(index), text=f"{index} · {name or 'Пусто'}"))
+        return dict(
+            brightness=round(lighting.brightness * 100), unlocked=self._brightness_unlocked,
+            options=options, slot=str(slot) if slot is not None else "",
+            use_common=slot is not None and palette is lighting,
+            colors={name: color.to_hex() for name, color in palette.colors().items()},
+        )
 
     def _refresh_lighting(self):
         self.update(lighting=self._lighting_state(), revision=self.state["revision"] + 1)
@@ -264,13 +289,28 @@ class SettingsDialog(WebPanel):
             QTimer.singleShot(0, self, lambda: self._choose_color(name))
 
     def _choose_color(self, name):
-        initial = getattr(self._controller.lighting_settings(), name)
+        slot = self._lighting_slot
+        current = self._controller.lighting_settings()
+        palette = current.palette_for(slot)
+        if slot is not None and palette is current:
+            return
+        initial = getattr(palette, name)
         dialog = ColorDialog(initial, self.widget)
         if not dialog.run() or dialog.color == initial:
             return
         current = self._controller.lighting_settings()
+        if slot is None:
+            updated = replace(current, **{name: dialog.color})
+        else:
+            custom = current.slots[slot - 1]
+            if custom is None or custom.use_common:
+                return
+            updated = current.with_slot(slot, replace(custom, palette=replace(custom.palette, **{name: dialog.color})))
+        self._save_lighting(updated)
+
+    def _save_lighting(self, settings):
         try:
-            self._controller.set_lighting_settings(replace(current, **{name: dialog.color}))
+            self._controller.set_lighting_settings(settings)
         except (OSError, ValueError) as error:
             self._show_error("Подсветка панели", str(error))
         self._refresh_lighting()
