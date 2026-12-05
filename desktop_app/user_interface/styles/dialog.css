@@ -1,5 +1,9 @@
-html { height:100%; background:#212630; }
-body { height:100%; min-height:0; border:1px solid var(--line); border-radius:12px; padding:24px 27px; background:var(--panel); gap:16px; }
+:root { height:100%; background:transparent; }
+body { height:100%; min-height:0; }
+.popup-surface {
+ display:flex; flex-direction:column; height:100%; min-height:0;
+ border:1px solid var(--line); border-radius:12px; padding:24px 27px; background:var(--panel); gap:16px;
+}
 h1 { font-size:28px; }
 h2 { font-size:18px; margin:12px 0 8px; }
 #content { overflow:auto; flex:1; min-height:0; }

@@ -3,6 +3,7 @@ QWidget {
     selection-background-color: #56338e;
 }
 QMainWindow, QDialog, QMenu, QMessageBox { background: #090d20; }
+QDialog#stage_dialog { background: transparent; }
 QLabel { background: transparent; border: none; }
 QWidget#main_shell, QWidget#configuration_page,
 QWidget#settings_page { background: #090d20; }

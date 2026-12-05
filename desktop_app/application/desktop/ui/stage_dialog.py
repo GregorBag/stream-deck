@@ -17,6 +17,8 @@ class DialogPage(WebPanel):
 class StageDialog(QDialog):
     def __init__(self, mode, title, size, parent=None, **state):
         super().__init__(parent, Qt.Dialog | Qt.FramelessWindowHint)
+        self.setObjectName("stage_dialog")
+        self.setAttribute(Qt.WA_TranslucentBackground)
         self.setWindowTitle(title)
         self.resize(*size)
         layout = QVBoxLayout(self)

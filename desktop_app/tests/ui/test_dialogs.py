@@ -21,6 +21,35 @@ def stored_with_first_preset() -> StoredConfiguration:
     )
 
 
+@pytest.mark.parametrize("kind", ["dialog", "tray"])
+def test_popup_has_transparent_corners(qtbot, stage_browser, kind):
+    from application.desktop.ui.color_dialog import ColorDialog
+    from application.desktop.ui.tray_controller import TrayCallbacks, TrayMenu
+    from panel.host.lighting import RgbColor
+
+    if kind == "dialog":
+        window = ColorDialog(RgbColor.parse("#224466"))
+        view = window.page.widget
+    else:
+        noop = lambda: None
+        tray = TrayMenu(TrayCallbacks(noop, noop, noop))
+        window, view = tray.window, tray.widget
+    qtbot.addWidget(window)
+    window.show()
+    stage_browser(view)
+
+    def rounded_surface_is_painted():
+        image = window.grab().toImage()
+        width, height = image.width(), image.height()
+        corners = [(0, 0), (width - 1, 0), (0, height - 1), (width - 1, height - 1)]
+        return (
+            all(image.pixelColor(x, y).alpha() == 0 for x, y in corners)
+            and image.pixelColor(width // 2, 1).alpha() == 255
+        )
+
+    qtbot.waitUntil(rounded_surface_is_painted)
+
+
 def test_sound_assignment_opens_native_audio_picker(monkeypatch, tmp_path, qapp):
     sound = tmp_path / "track.WAV"
     calls = []

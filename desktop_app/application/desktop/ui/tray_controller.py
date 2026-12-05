@@ -27,6 +27,7 @@ class TrayCallbacks:
 class TrayMenu(WebPanel):
     def __init__(self, callbacks: TrayCallbacks):
         window = QWidget(None, Qt.Popup | Qt.FramelessWindowHint)
+        window.setAttribute(Qt.WA_TranslucentBackground)
         super().__init__("tray.html", "tray_menu", {}, window)
         self.window = window
         self._commands = {
