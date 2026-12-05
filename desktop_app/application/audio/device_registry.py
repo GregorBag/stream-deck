@@ -54,9 +54,12 @@ class QtAudioDeviceRegistry:
         return None if selected is not None and _is_cable_output(selected) else selected
 
     def resolve_monitor(self, device_id: str | None):
-        if device_id is None:
-            return self._media_devices.defaultAudioOutput()
-        return self._find(self._media_devices.audioOutputs(), device_id)
+        if device_id is not None:
+            selected = self._find(self._media_devices.audioOutputs(), device_id)
+            if selected is not None:
+                return selected
+        default_output = self._media_devices.defaultAudioOutput()
+        return None if default_output.isNull() else default_output
 
     def resolve_cable_input(self):
         for device in self._media_devices.audioOutputs():

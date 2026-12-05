@@ -67,10 +67,14 @@ class SettingsDialog(WebPanel):
             changes["autostart"] = False
         if hasattr(self._controller, "routing_settings"):
             settings = self._controller.routing_settings()
+            monitors = device_options(self._controller.monitor_devices(), None)
+            monitor_device = settings.monitor_device_id or ""
+            if not any(option["value"] == monitor_device for option in monitors):
+                monitor_device = ""
             changes["routing"] = dict(
-                input_device=settings.input_device_id or "", monitor_device=settings.monitor_device_id or "",
+                input_device=settings.input_device_id or "", monitor_device=monitor_device,
                 inputs=device_options(self._controller.input_devices(), settings.input_device_id),
-                monitors=device_options(self._controller.monitor_devices(), settings.monitor_device_id),
+                monitors=monitors,
                 microphone_gain=round(settings.microphone_gain * 100), sound_gain=round(settings.sound_gain * 100),
             )
         if hasattr(self._controller, "lighting_settings"):

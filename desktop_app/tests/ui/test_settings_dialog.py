@@ -52,6 +52,24 @@ def make_dialog(qtbot: QtBot) -> tuple[SettingsDialog, FakeController]:
     return dialog, controller
 
 
+def test_disconnected_monitor_displays_system_device(qtbot, stage_browser, monkeypatch):
+    dialog, controller = make_dialog(qtbot)
+    controller.settings = AudioRoutingSettings(monitor_device_id="10")
+    outputs = []
+    monkeypatch.setattr(controller, "monitor_devices", lambda: tuple(outputs))
+
+    dialog.open()
+    page = stage_browser(dialog.widget)
+
+    page.expect("#monitor_device", "el.selectedOptions[0].text", "Системное устройство")
+    assert not controller.monitor_values
+
+    outputs.append(AudioDeviceDescriptor("10", "Наушники"))
+    dialog.refresh()
+
+    page.expect("#monitor_device", "el.value", "10")
+
+
 def test_audio_settings_and_refresh(qtbot, stage_browser, monkeypatch):
     dialog, controller = make_dialog(qtbot)
     dialog.open()

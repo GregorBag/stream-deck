@@ -17,7 +17,9 @@ class FakeRegistry:
         return self.default_input if device_id is None else self.inputs.get(device_id)
 
     def resolve_monitor(self, device_id: str | None) -> object | None:
-        return self.default_monitor if device_id is None else self.monitors.get(device_id)
+        if device_id is None:
+            return self.default_monitor
+        return self.monitors.get(device_id, self.default_monitor)
 
     def resolve_cable_input(self) -> object | None:
         return self.cable
@@ -91,14 +93,14 @@ def test_start_with_defaults_uses_one_resolved_snapshot() -> None:
     assert [state.code for state in statuses] == ["active"]
 
 
-def test_missing_explicit_devices_do_not_fall_back_to_defaults() -> None:
+def test_missing_explicit_microphone_does_not_fall_back_to_default() -> None:
     settings = AudioRoutingSettings("missing", "missing", 1.0, 1.0)
     service, _, relay, statuses = make_service(settings)
 
     service.start()
 
     assert relay.calls[-1][:2] == (None, "cable-input")
-    assert service.monitor_device() is None
+    assert service.monitor_device() == "default-monitor"
     assert service.status.code == "microphone_missing"
     assert [state.code for state in statuses] == ["microphone_missing"]
 

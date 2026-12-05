@@ -1,3 +1,5 @@
+from PySide6.QtMultimedia import QAudioDevice
+
 from application.audio.device_registry import QtAudioDeviceRegistry
 
 
@@ -27,6 +29,9 @@ class FakeDevice:
     def description(self) -> str:
         return self._description
 
+    def isNull(self) -> bool:
+        return False
+
     def preferredFormat(self) -> None:
         return None
 
@@ -45,7 +50,7 @@ class FakeMediaDevices:
         self.input_devices = inputs
         self.output_devices = outputs
         self.default_input = inputs[0] if inputs else None
-        self.default_output = outputs[0] if outputs else None
+        self.default_output = outputs[0] if outputs else QAudioDevice()
 
     def audioInputs(self) -> list[FakeDevice]:
         return list(self.input_devices)
@@ -56,7 +61,7 @@ class FakeMediaDevices:
     def defaultAudioInput(self) -> FakeDevice | None:
         return self.default_input
 
-    def defaultAudioOutput(self) -> FakeDevice | None:
+    def defaultAudioOutput(self) -> FakeDevice | QAudioDevice:
         return self.default_output
 
 
@@ -116,7 +121,7 @@ def test_default_cable_output_does_not_guess_among_microphones() -> None:
     assert registry.resolve_input(None) is None
 
 
-def test_explicit_resolution_uses_id_and_missing_device_stays_missing() -> None:
+def test_explicit_resolution_uses_id_and_missing_input_stays_missing() -> None:
     selected = FakeDevice(b"\x10\x20", "Одинаковое имя")
     duplicate = FakeDevice(b"\x30\x40", "Одинаковое имя")
     media = FakeMediaDevices([selected, duplicate], [selected, duplicate])
@@ -125,7 +130,26 @@ def test_explicit_resolution_uses_id_and_missing_device_stays_missing() -> None:
     assert registry.resolve_input("1020") is selected
     assert registry.resolve_monitor("3040") is duplicate
     assert registry.resolve_input("ffff") is None
-    assert registry.resolve_monitor("ffff") is None
+
+
+def test_missing_monitor_uses_current_system_output_until_it_reconnects() -> None:
+    speakers = FakeDevice(b"\x01", "Динамики")
+    headphones = FakeDevice(b"\x02", "Наушники")
+    media = FakeMediaDevices([], [speakers])
+    registry = QtAudioDeviceRegistry(media)
+
+    assert registry.resolve_monitor("02") is speakers
+
+    media.output_devices.append(headphones)
+
+    assert registry.resolve_monitor("02") is headphones
+
+
+def test_missing_monitor_without_system_output_stays_missing() -> None:
+    registry = QtAudioDeviceRegistry(FakeMediaDevices([], []))
+
+    assert registry.resolve_monitor("02") is None
+    assert registry.resolve_monitor(None) is None
 
 
 def test_cable_input_recognition_is_case_insensitive_and_rejects_output() -> None:
