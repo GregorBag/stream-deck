@@ -6,7 +6,7 @@ from PySide6.QtSerialPort import QSerialPort
 
 import panel.host.transport as module
 from panel.host.protocol import Hello, Ping, Pong, StreamDecoder, encode_message
-from panel.host.transport import EMULATOR_PORT, EmulatedPanelTransport, SerialPanelTransport
+from panel.host.transport import EmulatedPanelTransport, SerialPanelTransport
 
 
 class FakeSerial:
@@ -91,7 +91,7 @@ def test_serial_read_write_errors_and_queue_overflow_are_reported():
     transport.close()
 
 
-def test_port_list_includes_emulator_and_stable_names(monkeypatch):
+def test_port_list_only_includes_system_ports_with_stable_names(monkeypatch):
     def port(name, description, usb_id=(0, 0)):
         return SimpleNamespace(
             portName=lambda: name, description=lambda: description,
@@ -100,9 +100,9 @@ def test_port_list_includes_emulator_and_stable_names(monkeypatch):
     ch340 = (0x1A86, 0x7523)
     monkeypatch.setattr(module.QSerialPortInfo, "availablePorts", lambda: [port("COM9", "USB", ch340), port("COM3", "")])
     ports = module.available_ports()
-    assert [item.name for item in ports] == [EMULATOR_PORT, "COM3", "COM9"]
-    assert ports[1].description == "COM3"
-    assert ports[2].usb_id == ch340
+    assert [item.name for item in ports] == ["COM3", "COM9"]
+    assert ports[0].description == "COM3"
+    assert ports[1].usb_id == ch340
 
 
 def test_emulated_transport_exchanges_bytes_and_emits_press_release():

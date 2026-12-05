@@ -27,7 +27,7 @@ class PanelPort:
 
 
 def available_ports() -> tuple[PanelPort, ...]:
-    ports = tuple(sorted(
+    return tuple(sorted(
         (
             PanelPort(info.portName(), info.description() or info.portName(),
                       (info.vendorIdentifier(), info.productIdentifier()))
@@ -35,7 +35,6 @@ def available_ports() -> tuple[PanelPort, ...]:
         ),
         key=lambda port: port.name,
     ))
-    return (PanelPort(EMULATOR_PORT, "Имитатор платы"), *ports)
 
 
 class PanelTransport(Protocol):

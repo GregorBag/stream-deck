@@ -14,6 +14,7 @@ from application.audio.routing_settings import AudioRoutingSettings
 from panel.host.lighting import LightingSettings, LightingSettingsRepository
 from panel.host.connection import PanelConnectionStatus
 from panel.host.protocol import CalibrationCommand
+from panel.host.transport import EMULATOR_PORT
 
 if TYPE_CHECKING:
     from panel.host.worker import PanelCoordinator
@@ -120,7 +121,7 @@ class SettingsController:
         name = settings.value("port")
         if settings.status() != QSettings.NoError:
             raise OSError("Не удалось прочитать настройки подключения панели")
-        if name is not None:
+        if name is not None and name != EMULATOR_PORT:
             self._panel_coordinator.select_port(name)
 
     def refresh_panel_ports(self) -> None:

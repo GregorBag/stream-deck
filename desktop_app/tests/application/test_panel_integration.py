@@ -89,6 +89,25 @@ def test_restart_reconnects_to_saved_port_until_manually_disconnected(qtbot, tmp
         running.close()
 
 
+def test_restart_ignores_saved_emulator_port(qtbot, tmp_path, monkeypatch):
+    settings = QSettings(str(tmp_path / "panel.ini"), QSettings.IniFormat)
+    settings.setValue("port", EMULATOR_PORT)
+    settings.sync()
+
+    running, _ = build_running(
+        qtbot, tmp_path, monkeypatch, port_provider=lambda: (PanelPort("COM7", "USB"),),
+    )
+    try:
+        qtbot.waitUntil(lambda: running.panel_coordinator.selected_port is None
+                        and bool(running.panel_coordinator.ports))
+        running.settings_dialog.refresh()
+        assert running.settings_dialog.state["port"] == ""
+        assert [option["value"] for option in running.settings_dialog.state["ports"]] == ["", "COM7"]
+        assert running.panel_coordinator.status.code == "disconnected"
+    finally:
+        running.close()
+
+
 def test_restart_recovers_renumbered_ch340_and_saves_port_after_handshake(qtbot, tmp_path, monkeypatch):
     settings = QSettings(str(tmp_path / "panel.ini"), QSettings.IniFormat)
     settings.setValue("port", "COM3")
