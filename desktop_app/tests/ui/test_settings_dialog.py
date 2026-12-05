@@ -162,6 +162,25 @@ def test_slot_palette_can_follow_common_and_restore_custom_colors(qtbot, stage_b
     assert not errors
 
 
+def test_palette_caption_does_not_focus_select_and_keyboard_focus_is_green(
+    qtbot, stage_browser, tmp_path,
+):
+    from PySide6.QtCore import Qt
+
+    dialog, *_ = make_lighting_dialog(qtbot, tmp_path)
+    page = stage_browser(dialog.widget)
+
+    page.click("#lighting-slot-caption")
+    page.expect("#lighting_slot", "el === document.activeElement", False)
+    page.expect("#lighting-slot-caption", "getComputedStyle(el).userSelect", "auto")
+
+    page.element("#brightness-lock", "el.focus()")
+    qtbot.keyClick(dialog.widget.focusProxy(), Qt.Key_Tab)
+    page.expect("#lighting_slot", "el.matches(':focus-visible')", True)
+    page.expect("#lighting_slot", "getComputedStyle(el).borderTopColor", "rgb(169, 233, 90)")
+    page.expect("#lighting_slot", "getComputedStyle(el).outlineStyle", "none")
+
+
 def test_settings_controls_only_hover_inside_their_own_bounds(qtbot, stage_browser, tmp_path):
     from PySide6.QtCore import QEvent, QPointF, Qt
     from PySide6.QtGui import QMouseEvent
@@ -197,11 +216,10 @@ def test_settings_controls_only_hover_inside_their_own_bounds(qtbot, stage_brows
                 QEvent.Type.MouseMove, point, target.mapToGlobal(point),
                 Qt.NoButton, Qt.NoButton, Qt.NoModifier,
             ))
-            if control_id == "lighting_slot":
-                border = "rgb(169, 233, 90)" if area == "control" else "rgb(71, 80, 92)"
+            page.expect(selector, "el.matches(':hover')", area == "control")
+            if control_id in ("port", "input_device", "monitor_device", "lighting_slot"):
+                border = "rgb(169, 233, 90)" if area == "control" else "rgb(60, 68, 79)"
                 page.expect(selector, "getComputedStyle(el).borderTopColor", border)
-            else:
-                page.expect(selector, "el.matches(':hover')", area == "control")
             if area != "control":
                 assert data["cursor"] in ("auto", "default"), (control_id, area)
             elif control_id in ("microphone_gain", "sound_gain", "brightness"):

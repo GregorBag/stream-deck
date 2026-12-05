@@ -8,6 +8,7 @@ input[type=checkbox], .settings input { accent-color:var(--accent); }
 .settings h2::after { display:none; }
 .settings .row { display:grid; grid-template-columns:190px minmax(0,1fr); align-items:center; gap:14px; }
 .settings select { width:100%; font-size:15px; padding:7px; }
+.settings select:focus-visible { border-color:var(--accent); }
 .settings p, .settings .row span { overflow-wrap:anywhere; }
 .settings .actions { display:flex; flex-wrap:wrap; justify-content:start; gap:8px; }
 .settings .actions button, .settings button { padding:7px 12px; }
@@ -18,19 +19,6 @@ input[type=checkbox], .settings input { accent-color:var(--accent); }
  gap:12px; align-items:start; padding:10px 0;
 }
 .settings .lighting-palette-row { align-items:center; padding-bottom:0; }
-.settings .lighting-palette-row > label { cursor:default; }
-.settings .lighting-select { position:relative; min-width:0; }
-.settings .lighting-select::after {
- content:""; position:absolute; top:50%; right:14px; width:7px; height:7px;
- border-right:1px solid currentColor; border-bottom:1px solid currentColor;
- transform:translateY(-75%) rotate(45deg); pointer-events:none; color:var(--sub);
-}
-.settings #lighting_slot {
- appearance:none; padding-right:34px; min-height:40px;
- border-color:#47505c; background:#252b34; cursor:pointer;
-}
-.settings .lighting-select:hover #lighting_slot { border-color:var(--accent); background:#2c333d; }
-.settings #lighting_slot:focus-visible { outline:1px solid var(--sub); outline-offset:-3px; }
 .settings #lighting-use-common-label {
  grid-column:2 / -1; justify-self:end; align-self:center;
  display:flex; align-items:center; gap:8px; font-weight:600;
