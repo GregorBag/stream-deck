@@ -56,6 +56,7 @@ executable = EXE(
     [],
     exclude_binaries=True,
     name="DJ Poltorashka",
+    icon=str(Path(SPECPATH) / "dj_poltorashka.ico"),
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
