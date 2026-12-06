@@ -11,12 +11,15 @@ def test_frame_uses_active_slot_palette_and_common_brightness():
     stored = replace(stored, presets=(
         PresetConfig("Первый", stored.active), PresetConfig("Второй", stored.active), None, None,
     ))
-    custom = SlotLighting(LightingPalette(perimeter=RgbColor(100, 40, 20)))
+    custom = SlotLighting(LightingPalette(perimeter=RgbColor(100, 40, 20), fader_pickup=RgbColor(32, 64, 96)))
     settings = LightingSettings(brightness=0.25).with_slot(1, custom)
     for slot, expected in ((None, settings.perimeter.to_rgb(0.25)), (1, (25, 10, 5)),
                            (2, settings.perimeter.to_rgb(0.25))):
-        frame = build_lighting_frame(replace(stored, active_preset_slot=slot), settings, connected=True)
+        frame = build_lighting_frame(
+            replace(stored, active_preset_slot=slot), settings, connected=True, waiting_faders=frozenset({0}),
+        )
         assert frame.perimeter == (expected,) * 8
+        assert frame.buttons[8] == ((8, 16, 24) if slot == 1 else settings.fader_pickup.to_rgb(0.25))
 
 
 def test_disconnection_blinks_only_perimeter_at_one_hertz():

@@ -203,9 +203,11 @@ def build_application(data_root: Path | None = None) -> RunningApplication:
             return
         waiting_faders = frozenset(controller().pending_fader_pickups) if controller_reference else frozenset()
         current = settings_controller_reference[0].lighting_settings()
+        stored = stored or configuration_service.stored_configuration
+        main_window.set_pickup_color(current.palette_for(stored.active_preset_slot).fader_pickup)
         brightness = round(current.brightness * 100)
         frame = build_lighting_frame(
-            stored or configuration_service.stored_configuration,
+            stored,
             replace(current, brightness=brightness / 100),
             connected=True,
             playing_buttons=frozenset(playing_buttons),

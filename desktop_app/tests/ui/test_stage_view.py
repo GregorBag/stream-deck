@@ -6,7 +6,32 @@ from PySide6.QtCore import QPoint, Qt
 
 from application.configuration.models import PresetConfig, SoundButtonConfig
 from application.desktop.stage_view import StageView
+from panel.host.fader_pickup import FaderPickupStatus
 from test_main_window import CallbackRecorder, make_stored_configuration
+
+
+@pytest.mark.parametrize("width,height,lines", [(880, 515, "block"), (1091, 765, "block"), (1920, 900, "inline")])
+def test_pickup_hint_keeps_readable_text_inside_channel(qtbot, stage_browser, width, height, lines):
+    view = StageView(CallbackRecorder().callbacks())
+    qtbot.addWidget(view.widget)
+    view.render(make_stored_configuration(), pending_pickups={1: FaderPickupStatus("down", 1.0)})
+    view.widget.resize(width, height)
+    view.widget.show()
+    page = stage_browser(view.widget)
+    page.expect(".strip:nth-child(2) .pickup-hint", "el.hidden", False)
+    assert page.element(".strip:nth-child(2) .pickup-hint", """{
+        const hint = el.getBoundingClientRect();
+        const strip = el.closest(".strip").getBoundingClientRect();
+        const css = getComputedStyle(el);
+        const percent = el.querySelector("span");
+        const text = document.createRange();
+        text.selectNodeContents(el);
+        return css.transform === "none" && css.fontSize === "11px"
+            && hint.right <= strip.right
+            && text.getBoundingClientRect().right <= strip.right
+            && percent.textContent === "100%";
+    }""")
+    page.expect(".strip:nth-child(2) .pickup-hint span", "getComputedStyle(el).display", lines)
 
 
 def test_all_stage_controls_dispatch_their_own_slot(qtbot, stage_browser):

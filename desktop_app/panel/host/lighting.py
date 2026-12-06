@@ -60,6 +60,7 @@ COLOR_LABELS = {
     "mute_active": "Mute — канал активен",
     "mute_muted": "Mute — канал заглушён",
     "mute_unassigned": "Mute — канал не активен",
+    "fader_pickup": "Состояние канала — ползунок не совпадает",
     "preset_active": "Пресет — активен",
     "preset_saved": "Пресет — сохранён",
     "preset_empty": "Пресет — пустой",
@@ -75,6 +76,7 @@ class LightingPalette:
     mute_active: RgbColor = RgbColor(0, 255, 0)
     mute_muted: RgbColor = RgbColor(255, 0, 0)
     mute_unassigned: RgbColor = RgbColor(0, 0, 0)
+    fader_pickup: RgbColor = RgbColor(255, 215, 0)
     preset_active: RgbColor = RgbColor(161, 106, 255)
     preset_saved: RgbColor = RgbColor(40, 27, 64)
     preset_empty: RgbColor = RgbColor(0, 0, 0)

@@ -11,6 +11,7 @@ from application.audio.models import AudioTarget
 from application.configuration.defaults import create_default_stored_configuration
 from application.desktop.ui.configuration_state import configuration_state
 from application.desktop.ui.panel_layout import SOUND_BUTTON_ORDER
+from panel.host.lighting import LightingPalette, RgbColor
 
 if TYPE_CHECKING:
     from application.desktop.ui.main_window import MainWindowCallbacks
@@ -26,6 +27,7 @@ class MixerBridge(QObject):
         self._state = configuration_state(create_default_stored_configuration(), ())
         self._state.update(
             sound_order=list(SOUND_BUTTON_ORDER), playing=[], active_voice_effect=-1,
+            pickup_color=LightingPalette().fader_pickup.to_hex(),
         )
 
     @Property("QVariantMap", notify=state_changed)
@@ -119,3 +121,6 @@ class StageView:
 
     def set_active_voice_effect(self, index):
         self._bridge.update(active_voice_effect=index if index is not None else -1)
+
+    def set_pickup_color(self, color: RgbColor) -> None:
+        self._bridge.update(pickup_color=color.to_hex())

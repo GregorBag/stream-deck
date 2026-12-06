@@ -168,6 +168,7 @@ function connectMixer(channel) {
   const presets = mixer.state.presets.map((_, i) => presetCard(i, mixer));
   function render() {
     const state = mixer.state;
+    document.getElementById("channels").style.setProperty("--pickup-color", state.pickup_color);
     strips.forEach((update, i) => update(state.channels[i]));
     pads.forEach(([i, update]) => update(state.sounds[i], state.playing.includes(i), state.active_voice_effect === i));
     presets.forEach((update, i) => update(state.presets[i]));

@@ -3,10 +3,7 @@
 from dataclasses import dataclass
 
 from application.configuration.models import StoredConfiguration
-from panel.host.lighting import LightingSettings, RgbColor, standby_white_level
-
-
-_PICKUP_COLOR = RgbColor(255, 215, 0)
+from panel.host.lighting import LightingSettings, standby_white_level
 
 
 @dataclass(frozen=True)
@@ -51,7 +48,7 @@ def build_lighting_frame(
         if channel.channel_kind == "unassigned":
             colors.append(palette.mute_unassigned)
         elif connected and index in waiting_faders:
-            colors.append(_PICKUP_COLOR)
+            colors.append(palette.fader_pickup)
         else:
             colors.append(palette.mute_muted if channel.muted else palette.mute_active)
     for slot, preset in enumerate(stored.presets, 1):

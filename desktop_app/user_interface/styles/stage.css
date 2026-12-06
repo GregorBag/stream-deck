@@ -83,11 +83,13 @@ select { width: 100%; padding-inline: 3px; }
 .reading > span { font: 500 15px "Segoe UI",sans-serif; color: var(--sub); margin-left: 3px; }
 .pickup-hint {
   position: absolute; top: -5px; left: calc(50% + 20px);
-  color: #ffd75e; font: 600 11px/11px "Segoe UI", sans-serif;
-  white-space: nowrap; pointer-events: none;
+  right: calc(50% - 50cqw - 4px);
+  color: var(--pickup-color, #ffd700); font: 600 11px/11px "Segoe UI", sans-serif;
+  pointer-events: none;
 }
+.pickup-hint span { white-space: nowrap; }
 @container (max-width: 175px) {
-  .pickup-hint { left: calc(50% + 19px); font-size: 10px; transform: scaleX(.65); transform-origin: left center; }
+  .pickup-hint span { display: block; }
 }
 .fader { flex: 1; min-height: 110px; width: 46px; align-self: center; position: relative; margin: 13px 0; }
 .scale { position: absolute; inset: -5px calc(100% + 7px) -5px auto; display: flex; flex-direction: column; justify-content: space-between; align-items: flex-end; color: var(--sub); font: 11px/1 Consolas, monospace; }

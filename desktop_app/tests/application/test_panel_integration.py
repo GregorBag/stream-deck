@@ -295,7 +295,7 @@ def test_stage_tracks_audio_and_emulated_pickup(qtbot, tmp_path, monkeypatch, st
         )""")
         hint, strip, mark, cap = (bounds[name] for name in ("hint", "strip", "mark", "cap"))
         assert cap["right"] <= hint["left"] <= hint["right"] <= strip["right"]
-        assert hint["y"] == mark["y"] and hint["height"] == mark["height"]
+        assert hint["y"] == mark["y"] and hint["height"] >= mark["height"]
         running.panel_coordinator.select_port(None)
         browser.expect(".strip .pickup-hint", "el.hidden", True)
         assert not errors
@@ -329,6 +329,43 @@ def test_emulated_buttons_route_once_and_lighting_follows_mute(qtbot, tmp_path, 
     finally:
         running.close()
     assert not running.panel_coordinator.is_running
+
+
+def test_pickup_color_changes_the_hint_and_panel_light(qtbot, tmp_path, monkeypatch, stage_browser):
+    from application.desktop.ui.color_dialog import ColorDialog
+    from panel.host.lighting import LightingSettingsRepository, RgbColor
+
+    color = RgbColor(32, 64, 96)
+
+    def choose(dialog):
+        dialog.color = color
+        return True
+
+    monkeypatch.setattr(ColorDialog, "run", choose)
+    running, transports = build_running(qtbot, tmp_path, monkeypatch)
+    try:
+        running.panel_coordinator.select_port(EMULATOR_PORT)
+        qtbot.waitUntil(lambda: 0 in running.controller.pending_fader_pickups)
+        running.main_window.show_page("settings")
+        settings = stage_browser(running.settings_dialog.widget)
+        settings.click("#fader_pickup")
+        settings.expect("#fader_pickup", "el.value", "#204060")
+        repository = LightingSettingsRepository(running.paths.root / "lighting.json")
+        assert repository.load().fader_pickup == color
+
+        def received_pickup_color():
+            return any(
+                isinstance(message, LedUpdate) and message.colors[16] == (16, 32, 48)
+                for data in transports[0].sent for message in StreamDecoder().feed(data).messages
+            )
+
+        qtbot.waitUntil(received_pickup_color)
+        running.main_window.show_page("configuration")
+        page = stage_browser(running.main_window.configuration_view_.widget)
+        page.expect(".pickup-hint", "el.hidden", False)
+        page.expect(".pickup-hint", "getComputedStyle(el).color", "rgb(32, 64, 96)")
+    finally:
+        running.close()
 
 
 def test_color_save_updates_transport_and_fourth_preset_button_uses_protocol(qtbot, tmp_path, monkeypatch, stage_browser):

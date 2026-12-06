@@ -23,6 +23,7 @@ from application.desktop.ui.brand_header import create_brand_header
 from application.desktop.ui.theme import apply_theme, make_icon
 from panel.host.connection import PanelConnectionStatus
 from panel.host.fader_pickup import FaderPickupStatus
+from panel.host.lighting import RgbColor
 
 NAV_ICON_COLOR = "#a9e95a"
 
@@ -126,6 +127,9 @@ class MainWindow:
 
     def set_active_voice_effect(self, index: int | None) -> None:
         self.configuration_view_.set_active_voice_effect(index)
+
+    def set_pickup_color(self, color: RgbColor) -> None:
+        self.configuration_view_.set_pickup_color(color)
 
     def set_panel_connection_status(self, status: PanelConnectionStatus) -> None:
         text = {

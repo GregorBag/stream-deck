@@ -5,7 +5,8 @@ new QWebChannel(qt.webChannelTransport, ({objects: {panel}}) => {
   const colors = [
     ["Звуковая кнопка", [["sound_ready", "Настроена"], ["sound_playing", "Воспроизводится"], ["sound_unassigned", "Не назначена"]]],
     ["Голосовой эффект", [["voice_effect_active", "Активен"], ["voice_effect_ready", "Не активен"]]],
-    ["Состояние канала", [["mute_active", "Активен"], ["mute_muted", "Заглушён"], ["mute_unassigned", "Не активен"]]],
+    ["Состояние канала", [["mute_active", "Активен"], ["mute_muted", "Заглушён"], ["mute_unassigned", "Не активен"],
+      ["fader_pickup", "Ползунок не совпадает"]]],
     ["Пресет", [["preset_active", "Активен"], ["preset_saved", "Сохранён"], ["preset_empty", "Пустой"]]],
     ["Периметр", [["perimeter", "Постоянный цвет"]]],
   ];
