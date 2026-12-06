@@ -13,6 +13,8 @@ entry_point = project_root / "application" / "__main__.py"
 
 datas = collect_data_files("application.desktop.ui", includes=["assets/*"])
 datas += collect_data_files("user_interface")
+datas.append((str(project_root / "application" / "fl_studio_scripts" / "device_dj_poltorashka.py"),
+              "application/fl_studio_scripts"))
 binaries = []
 hidden_imports = collect_submodules("pycaw")
 hidden_imports.extend(

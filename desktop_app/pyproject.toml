@@ -21,6 +21,7 @@ include = ["application", "application.*", "panel", "panel.host", "panel.simulat
 namespaces = false
 
 [tool.setuptools.package-data]
+"application" = ["fl_studio_scripts/*.py"]
 "user_interface" = ["*.html", "styles/*.css", "scripts/*.js"]
 "application.desktop.ui" = ["assets/*.qss", "assets/*.png", "assets/*.svg"]
 
