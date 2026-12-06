@@ -2,10 +2,13 @@
 
 from collections import Counter
 from dataclasses import replace
+from pathlib import Path
 
 from PySide6.QtCore import QEvent, QTimer, Slot
+from PySide6.QtWidgets import QFileDialog
 from application.configuration.models import PRESET_COUNT
 from application.desktop.ui.color_dialog import ColorDialog
+from application.fl_studio import fl_studio_script_path, install_fl_studio_script
 
 from application.desktop.web_page import WebPanel
 from panel.host.lighting import COLOR_LABELS, FL_STUDIO_COLOR_LABELS, LightingPalette, SlotLighting
@@ -34,12 +37,13 @@ def device_options(devices, selected):
 
 class SettingsDialog(WebPanel):
     def __init__(
-        self, controller, show_error, parent=None, *, preset_names=None,
+        self, controller, show_error, parent=None, *, preset_names=None, fl_studio_settings=None,
     ):
         super().__init__("settings.html", "settings_page", dict(
             autostart=False, routing=None, lighting=None, ports=[], port="",
             has_panel=hasattr(controller, "panel_ports"), disconnect=False,
             fl_studio_enabled=False,
+            fl_script=None,
             connection="Панель не подключена", microphone="Состояние ещё не определено",
             calibration_available=False, calibration_step="START", calibration_busy=False,
             calibration_message="Подключите панель для калибровки.",
@@ -47,6 +51,7 @@ class SettingsDialog(WebPanel):
         ), parent)
         self._controller = controller
         self._show_error = show_error
+        self._fl_studio_settings = fl_studio_settings
         self._preset_names = preset_names or (lambda: (None,) * PRESET_COUNT)
         self._lighting_slot: int | None = None
         self._brightness_unlocked = False
@@ -63,6 +68,8 @@ class SettingsDialog(WebPanel):
 
     def refresh(self):
         changes = dict(revision=self.state["revision"] + 1)
+        if self._fl_studio_settings is not None:
+            changes["fl_script"] = self._fl_script_state()
         fl_studio_enabled = self.state["fl_studio_enabled"]
         if not fl_studio_enabled:
             try:
@@ -213,6 +220,8 @@ class SettingsDialog(WebPanel):
             self.update(port=value)
         elif action == "refresh":
             controller.refresh_panel_ports()
+        elif action in ("fl_script_directory", "fl_script_install") and self._fl_studio_settings is not None:
+            self._change_fl_script(action)
         elif action == "calibration" and self.state["calibration_available"] and not self.state["calibration_busy"]:
             step = self.state["calibration_step"]
             if value == step or (value == "CANCEL" and step != "START"):
@@ -281,6 +290,31 @@ class SettingsDialog(WebPanel):
             except (OSError, ValueError) as error:
                 self._show_error("Виртуальный микрофон", str(error))
                 self.state_changed.emit()
+
+    def _fl_script_state(self):
+        directory = self._fl_studio_settings.user_data()
+        script = fl_studio_script_path(directory)
+        if script.exists():
+            return dict(can_install=False, message="Скрипт установлен.")
+        if not (directory / "Settings").is_dir():
+            return dict(can_install=False, message="Выберите каталог данных FL Studio.")
+        return dict(can_install=True, message="Скрипт не установлен.")
+
+    def _change_fl_script(self, action):
+        settings = self._fl_studio_settings
+        try:
+            if action == "fl_script_directory":
+                directory = QFileDialog.getExistingDirectory(self.widget, "Каталог данных FL Studio", str(settings.user_data()))
+                if directory:
+                    settings.set_user_data(Path(directory))
+            elif self._fl_script_state()["can_install"]:
+                install_fl_studio_script(settings.user_data(), replace_existing=False)
+                self.update(fl_script={**self._fl_script_state(),
+                                       "message": "Скрипт установлен. Перезапустите FL Studio."})
+                return
+        except OSError as error:
+            self._show_error("FL Studio", str(error))
+        self.update(fl_script=self._fl_script_state())
 
     def _lighting_state(self, fl_studio_enabled: bool | None = None):
         if fl_studio_enabled is None:

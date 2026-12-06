@@ -92,6 +92,11 @@ new QWebChannel(qt.webChannelTransport, ({objects: {panel}}) => {
     byId("panel-status").textContent = s.connection;
     byId("routing").hidden = s.fl_studio_enabled || !s.routing;
     byId("startup").hidden = s.fl_studio_enabled;
+    byId("fl-script").hidden = !s.fl_script;
+    if (s.fl_script) {
+      byId("fl-script-status").textContent = s.fl_script.message;
+      byId("fl_script_install").disabled = !s.fl_script.can_install;
+    }
     if (s.routing) {
       options("input_device", s.routing.inputs, s.routing.input_device);
       options("monitor_device", s.routing.monitors, s.routing.monitor_device);
@@ -138,6 +143,9 @@ new QWebChannel(qt.webChannelTransport, ({objects: {panel}}) => {
   byId("calibration-action").onclick = () => panel.change("calibration", panel.state.calibration_step);
   byId("calibration-cancel").onclick = () => panel.change("calibration", "CANCEL");
   byId("brightness-lock").onclick = () => panel.change("brightness_lock", "");
+  for (const id of ["fl_script_directory", "fl_script_install"]) {
+    byId(id).onclick = () => panel.change(id, "");
+  }
   panel.state_changed.connect(render);
   render();
   document.body.dataset.ready = "true";

@@ -36,19 +36,24 @@ _PREVIOUS_SCRIPT_HASHES = frozenset((
 _LOGGER = logging.getLogger(__name__)
 
 
-def install_fl_studio_script(user_data: Path) -> Path:
+def fl_studio_script_path(user_data: Path) -> Path:
+    return user_data / "Settings" / "Hardware" / MIDI_PORT / "device_dj_poltorashka.py"
+
+
+def install_fl_studio_script(user_data: Path, *, replace_existing: bool = True) -> Path:
     settings = user_data / "Settings"
     if not settings.is_dir():
         raise OSError(f"Каталог данных FL Studio не найден: {user_data}")
-    filename = "device_dj_poltorashka.py"
-    source = Path(__file__).with_name("fl_studio_scripts") / filename
+    destination = fl_studio_script_path(user_data)
+    source = Path(__file__).with_name("fl_studio_scripts") / destination.name
     contents = source.read_bytes()
-    destination = settings / "Hardware" / MIDI_PORT / filename
     destination.parent.mkdir(parents=True, exist_ok=True)
     try:
         with destination.open("xb") as script:
             script.write(contents)
     except FileExistsError:
+        if not replace_existing:
+            return destination
         installed = destination.read_bytes()
         if installed == contents:
             return destination

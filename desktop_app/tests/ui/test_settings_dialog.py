@@ -3,7 +3,9 @@ from pytestqt.qtbot import QtBot
 
 from application.audio.routing_models import AudioDeviceDescriptor, AudioRoutingStatus
 from application.audio.routing_settings import AudioRoutingSettings
+from application.desktop.fl_studio_settings import FlStudioSettings
 from application.desktop.ui.settings_dialog import SettingsDialog
+from application.fl_studio import fl_studio_script_path
 
 
 class FakeController:
@@ -50,6 +52,33 @@ def make_dialog(qtbot: QtBot) -> tuple[SettingsDialog, FakeController]:
     dialog = SettingsDialog(controller, lambda title, message: None)
     qtbot.addWidget(dialog.widget)
     return dialog, controller
+
+
+def test_can_install_fl_studio_script_only_when_missing(qtbot, stage_browser, tmp_path, monkeypatch):
+    user_data = tmp_path / "Image-Line" / "FL Studio"
+    (user_data / "Settings").mkdir(parents=True)
+    settings_path = tmp_path / "fl_studio.ini"
+    settings = FlStudioSettings(settings_path)
+    monkeypatch.setattr(settings, "user_data", lambda: user_data)
+    errors = []
+    dialog = SettingsDialog(FakeController(), lambda *error: errors.append(error), fl_studio_settings=settings)
+    qtbot.addWidget(dialog.widget)
+    dialog.open()
+    page = stage_browser(dialog.widget)
+
+    page.expect("#fl_script_install", "el.disabled", False)
+    assert str(user_data) not in page.element("#fl-script", "el.textContent")
+    page.click("#fl_script_install")
+    page.expect("#fl_script_install", "el.disabled", True)
+    page.expect("#fl-script-status", "el.textContent", "Скрипт установлен. Перезапустите FL Studio.")
+    assert fl_studio_script_path(user_data).read_text(encoding="utf-8").startswith("# name=DJ Poltorashka")
+    assert not errors
+
+    dialog.refresh()
+    page.expect("#fl-script-status", "el.textContent", "Скрипт установлен.")
+
+    settings.set_user_data(user_data.parent)
+    assert FlStudioSettings(settings_path).user_data() == user_data
 
 
 def test_disconnected_monitor_displays_system_device(qtbot, stage_browser, monkeypatch):

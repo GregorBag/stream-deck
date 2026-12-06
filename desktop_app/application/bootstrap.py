@@ -18,6 +18,7 @@ from application.desktop.autostart import (
 )
 from application.logging_setup import configure_logging
 from application.fl_studio import FlStudioMode
+from application.desktop.fl_studio_settings import FlStudioSettings
 from application.controllers.settings_controller import SettingsController
 from application.desktop.single_instance import SingleInstanceController
 from application.audio.service import AudioService, UnavailableAudioBackend
@@ -377,6 +378,7 @@ def build_application(data_root: Path | None = None) -> RunningApplication:
     )
     settings_controller_reference.append(settings_controller)
 
+    fl_studio_settings = FlStudioSettings(paths.root / "fl_studio.ini")
     settings_dialog = SettingsDialog(
         settings_controller,
         dialogs.show_error,
@@ -385,6 +387,7 @@ def build_application(data_root: Path | None = None) -> RunningApplication:
             preset.name if preset is not None else None
             for preset in configuration_service.stored_configuration.presets
         ),
+        fl_studio_settings=fl_studio_settings,
     )
     panel_status_consumers.extend((
         settings_controller.handle_panel_connection_status,
