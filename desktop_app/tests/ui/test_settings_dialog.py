@@ -404,6 +404,18 @@ def test_port_refresh_preserves_missing_selection(qtbot, tmp_path, stage_browser
     page.click("#connect")
     qtbot.waitUntil(lambda: selected == ["COM3"])
 
+    panel.selected_port = "COM3"
+    dialog.set_panel_connection_status(PanelConnectionStatus(
+        "reconnecting", "COM3", "Не удаётся найти указанный файл. Повторное подключение…",
+    ))
+    page.expect("#panel-status", "el.textContent", "Повторное подключение…")
+    page.expect("#calibration-status", "el.hidden", True)
+    page.expect("#calibration-action", "el.disabled", True)
+
+    dialog.set_panel_connection_status(PanelConnectionStatus("connected", "COM3", "Панель подключена"))
+    page.expect("#panel-status", "el.textContent", "Панель подключена")
+    page.expect("#calibration-action", "el.disabled", False)
+
 def test_color_surface_and_exact_inputs(dialog_browser):
     from application.desktop.ui.color_dialog import ColorDialog
     from panel.host.lighting import RgbColor

@@ -129,9 +129,10 @@ class SettingsDialog(WebPanel):
             if status.port_name == EMULATOR_PORT:
                 message = "Калибровка доступна на физической панели."
             elif status.code == "reconnecting":
-                message = "Связь с панелью потеряна. Подключите панель снова."
+                message = ""
             self.update(calibration_message=message)
-        self.update(connection=status.message, disconnect=status.port_name is not None)
+        connection = "Повторное подключение…" if status.code == "reconnecting" else status.message
+        self.update(connection=connection, disconnect=status.port_name is not None)
 
     def eventFilter(self, watched, event):
         if event.type() == QEvent.Type.Hide and watched is getattr(self, "widget", None):
