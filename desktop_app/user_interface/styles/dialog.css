@@ -8,7 +8,7 @@ h1 { font-size:28px; }
 h2 { font-size:18px; margin:12px 0 8px; }
 #content { overflow:auto; flex:1; min-height:0; }
 #message { color:var(--sub); font-size:16px; white-space:pre-wrap; overflow-wrap:anywhere; }
-label { display:flex; flex-direction:column; gap:5px; color:var(--sub); }
+label, .rgb-field { display:flex; flex-direction:column; gap:5px; color:var(--sub); }
 input, select { min-width:0; border:1px solid var(--line); border-radius:5px; background:#171b21; color:inherit; padding:7px; font:inherit; }
 input, select, button { accent-color:var(--accent); }
 button { font-size:15px; min-height:36px; padding:6px 14px; background:#292f39; }
@@ -26,7 +26,7 @@ body[data-mode=color] #actions { padding-top:14px; border-top:1px solid var(--li
 #plane i { width:14px; height:14px; border-radius:50%; }
 #hue i { left:50%; width:24px; height:4px; border-radius:4px; }
 .components { display:grid; grid-template-columns:2.4fr repeat(3,1fr); gap:10px; }
-.components label { min-width:0; font-weight:600; font-size:14px; }
+.components :is(label, .rgb-field) { min-width:0; font-weight:600; font-size:14px; }
 .components input { font:16px Consolas,monospace; color:#f1f3f6; }
 #hex { border-left:14px solid var(--swatch); }
 #preset, #application { display:grid; gap:12px; }

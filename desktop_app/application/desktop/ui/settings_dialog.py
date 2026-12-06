@@ -289,7 +289,7 @@ class SettingsDialog(WebPanel):
         palette = lighting.fl_studio if fl_studio_enabled else lighting.palette_for(slot)
         options = [dict(value="", text="Общая")]
         for index, name in enumerate(self._preset_names(), 1):
-            options.append(dict(value=str(index), text=f"{index} · {name or 'Пусто'}"))
+            options.append(dict(value=str(index), text=f"Пресет {index} · {name or 'Пусто'}"))
         return dict(
             brightness=round(lighting.brightness * 100), unlocked=self._brightness_unlocked,
             options=options, slot=str(slot) if slot is not None else "",

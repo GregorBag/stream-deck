@@ -27,7 +27,7 @@ input[type=checkbox], .settings input { accent-color:var(--accent); }
 .settings .color-group h4 {
  margin:0; padding:12px 0; font-size:16px; line-height:24px;
 }
-.settings .colors { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; }
+.settings .colors { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; }
 .settings #fl-palette .colors { grid-template-columns:repeat(2,minmax(0,1fr)); }
 .settings #fl-palette .colors:has(> :nth-child(3)) { grid-template-columns:repeat(3,minmax(0,1fr)); }
 .settings #fl-palette .color:only-child { grid-column:1 / -1; }
@@ -51,7 +51,7 @@ input[type=checkbox], .settings input { accent-color:var(--accent); }
  .settings .color-group h4 { padding:0; }
 }
 @container lighting (max-width:560px) {
- .settings .colors { grid-template-columns:repeat(auto-fill,minmax(min(100%,175px),1fr)); }
+ .settings #palette .colors { grid-template-columns:repeat(auto-fill,minmax(min(100%,135px),1fr)); }
 }
 @container lighting (width < 360px) {
  .settings #lighting-use-common-label, .settings #fl-palette .color { grid-column:1 / -1; }

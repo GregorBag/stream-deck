@@ -68,8 +68,8 @@ input.horizontal-slider::-webkit-slider-thumb {
   font-variant-numeric: tabular-nums;
   text-align: center;
 }
-.fl-number-field input::-webkit-inner-spin-button { opacity: 0; }
-.fl-number-field:not(:has(label:hover)) input:hover::-webkit-inner-spin-button { opacity: 1; }
+:is(.fl-number-field, .rgb-field) input::-webkit-inner-spin-button { opacity: 0; }
+:is(.fl-number-field, .rgb-field):not(:has(label:hover)) input:hover::-webkit-inner-spin-button { opacity: 1; }
 .fl-number[aria-current=true] { border-color: var(--accent); }
 main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(304px,1.1fr) minmax(0,2.95fr) minmax(174px,.85fr); gap: 16px; padding: 0 30px 20px; }
 .configuration-main { grid-template-rows: minmax(0, 1fr) auto; padding-top: 12px; }

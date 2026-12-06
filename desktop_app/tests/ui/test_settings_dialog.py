@@ -123,8 +123,8 @@ def test_slot_palette_can_follow_common_and_restore_custom_colors(qtbot, stage_b
     )
     page = stage_browser(dialog.widget)
     page.expect("#lighting_slot", "el.options.length", 5)
-    page.expect("#lighting_slot option:last-child", "el.textContent", "4 · Пусто")
-    page.expect("#lighting_slot option:nth-child(2)", "el.textContent", "1 · Стрим")
+    page.expect("#lighting_slot option:last-child", "el.textContent", "Пресет 4 · Пусто")
+    page.expect("#lighting_slot option:nth-child(2)", "el.textContent", "Пресет 1 · Стрим")
     page.change("#lighting_slot", "1")
     page.expect("#perimeter", "el.disabled", True)
     assert page.evaluate("""(() => {
@@ -239,6 +239,12 @@ def test_lighting_save_and_palette(qtbot, stage_browser, tmp_path, monkeypatch, 
     page.expect("#colors-mute_active", "el.textContent", "Состояние канала")
     page.expect("#voice_effect_active", "el.textContent", "Активен")
     page.expect("#voice_effect_active + #voice_effect_ready", "el.textContent", "Не активен")
+    assert page.evaluate("""(() => {
+        const field = document.querySelector('#fader_pickup');
+        const box = el => el.getBoundingClientRect();
+        return box(field).top === box(document.querySelector('#mute_active')).top
+            && Math.abs(box(field).right - box(field.parentElement).right) < 1;
+    })()""")
     assert page.evaluate("""(() => {
         document.querySelector('#perimeter').scrollIntoView({block: 'center'});
         const groups = [...document.querySelectorAll('#palette .color-group')];
