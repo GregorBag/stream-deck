@@ -23,7 +23,13 @@ class FlStudioSettings:
             raise OSError("Выберите каталог данных FL Studio, содержащий папку Settings.")
         self._save("user_data", str(directory))
 
-    def _save(self, key: str, value: str) -> None:
+    def enabled(self) -> bool:
+        return self._settings.value("enabled", False, type=bool)
+
+    def set_enabled(self, enabled: bool) -> None:
+        self._save("enabled", enabled)
+
+    def _save(self, key: str, value: str | bool) -> None:
         self._settings.setValue(key, value)
         self._settings.sync()
         if self._settings.status() != QSettings.NoError:

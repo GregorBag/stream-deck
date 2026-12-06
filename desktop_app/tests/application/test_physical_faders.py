@@ -5,6 +5,7 @@ from types import SimpleNamespace
 
 from application.audio.models import ChannelAudioUpdate
 from application.configuration.models import PresetConfig
+from application.desktop.fl_studio_settings import FlStudioSettings
 from application.fl_studio import FlStudioMode
 from panel.host.connection import PanelConnectionStatus
 from panel.host.events import MutePressed, PresetPressed
@@ -52,6 +53,31 @@ def test_fl_studio_mode_routes_physical_input_and_can_return_to_windows(tmp_path
     controller.handle_panel_sample(sample(1023, events=(MutePressed(0),)))
     assert context.service.stored_configuration.active.channels[0].muted
     assert len(messages) == 6
+
+
+def test_fl_studio_mode_is_restored_even_when_midi_port_is_missing(tmp_path):
+    settings_path = tmp_path / "fl_studio.ini"
+    output = SimpleNamespace(send_control_change=lambda *_: None, close=lambda: None)
+    input_port = SimpleNamespace(read=lambda: (), close=lambda: None)
+    mode = FlStudioMode(lambda: None, lambda _: output, lambda *_: input_port)
+    context = ControllerContext(tmp_path, fl_studio=mode, fl_studio_settings=FlStudioSettings(settings_path))
+    context.controller.set_fl_studio_enabled(True)
+    mode.close()
+
+    def missing_port(_):
+        raise OSError("Порт MIDI недоступен")
+
+    restored = FlStudioMode(lambda: None, missing_port)
+    context = ControllerContext(
+        tmp_path, fl_studio=restored, fl_studio_settings=FlStudioSettings(settings_path),
+    )
+    context.controller.start(background=True, draft_available=False)
+    assert restored.enabled
+    assert not restored.midi_ready
+    assert restored.error == "Порт MIDI недоступен"
+
+    context.controller.set_fl_studio_enabled(False)
+    assert not FlStudioSettings(settings_path).enabled()
 
 
 def test_initial_state_and_motion_before_pickup_do_not_apply_audio(tmp_path):

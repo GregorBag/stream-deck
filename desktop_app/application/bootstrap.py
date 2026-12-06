@@ -430,6 +430,7 @@ def build_application(data_root: Path | None = None) -> RunningApplication:
         restore_panel_connection=settings_controller.restore_panel_connection,
         on_voice_effect_change=refresh_panel_lighting,
         fl_studio=fl_studio,
+        fl_studio_settings=fl_studio_settings,
     )
     controller_reference.append(app_controller)
     refresh_panel_lighting()

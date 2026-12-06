@@ -212,7 +212,10 @@ class FakeSoundPlayback:
 
 
 class ControllerContext:
-    def __init__(self, tmp_path: Path, stored: StoredConfiguration | None = None, *, fl_studio=None):
+    def __init__(
+        self, tmp_path: Path, stored: StoredConfiguration | None = None, *,
+        fl_studio=None, fl_studio_settings=None,
+    ):
         initial = stored or create_default_stored_configuration()
         self.repository = InMemoryRepository(initial)
         self.sound_library = SoundLibrary(tmp_path / "sounds", lambda: "sound-id")
@@ -242,6 +245,7 @@ class ControllerContext:
             quit_application=self.quit_application,
             set_voice_effect=self.effect_changes.append,
             fl_studio=fl_studio,
+            fl_studio_settings=fl_studio_settings,
         )
 
     def quit_application(self) -> None:

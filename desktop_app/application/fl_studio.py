@@ -128,19 +128,22 @@ class FlStudioMode:
     def track_numbers(self) -> tuple[int, ...]:
         return tuple(self._track_numbers)
 
-    def set_enabled(self, enabled: bool) -> None:
+    def set_enabled(self, enabled: bool, *, allow_disconnected: bool = False) -> None:
+        connection_error = ""
         if enabled and self._output is None:
-            self._output = self._open_output(MIDI_PORT)
             try:
+                self._output = self._open_output(MIDI_PORT)
                 self._input = self._open_input(MIDI_PORT, FEEDBACK_CC_STATUS)
                 self._request_mixer()
-            except OSError:
+            except OSError as error:
                 self.close()
-                raise
+                if not allow_disconnected:
+                    raise
+                connection_error = str(error)
         elif not enabled:
             self.close()
         self.enabled = enabled
-        self.error = ""
+        self.error = connection_error
         self.sync_error = ""
         self.selected_loop = None
         self._levels.clear()

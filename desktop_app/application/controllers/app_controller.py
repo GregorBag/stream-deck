@@ -42,6 +42,7 @@ class AppController:
         restore_panel_connection=None,
         on_voice_effect_change=None,
         fl_studio=None,
+        fl_studio_settings=None,
     ):
         self._configuration_service = configuration_service
         self._editor = editor
@@ -63,6 +64,7 @@ class AppController:
         self._faders = tuple(FaderPickup() for _ in range(4))
         self._physical_connected = False
         self._fl_studio = fl_studio
+        self._fl_studio_settings = fl_studio_settings
         self._event_router = PanelEventRouter(
             self.set_volume,
             self.toggle_mute,
@@ -83,6 +85,8 @@ class AppController:
         self._audio_revision = self._audio_coordinator.start(
             self._active_configuration
         )
+        if self._fl_studio_settings is not None and self._fl_studio_settings.enabled():
+            self._fl_studio.set_enabled(True, allow_disconnected=True)
         self._refresh()
         self._tray.show()
         if not background:
@@ -454,6 +458,8 @@ class AppController:
         for fader in self._faders:
             fader.reset()
         self._refresh()
+        if self._fl_studio_settings is not None:
+            self._fl_studio_settings.set_enabled(enabled)
 
     def handle_instance_command(self, command: str) -> None:
         if command == "show":
