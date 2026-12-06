@@ -9,6 +9,11 @@ new QWebChannel(qt.webChannelTransport, ({objects: {panel}}) => {
       ["fader_pickup", "Ползунок не совпадает"]]],
     ["Пресет", [["preset_active", "Активен"], ["preset_saved", "Сохранён"], ["preset_empty", "Пустой"]]],
     ["Периметр", [["perimeter", "Постоянный цвет"]]],
+    ["Луп", [["fl_loop_selected", "Выбран"], ["fl_loop_ready", "Доступен"]]],
+    ["Дорожка", [["fl_track_active", "Активна"]]],
+    ["Состояние канала", [["fl_channel_active", "Активен"], ["fl_channel_muted", "Заглушён"],
+      ["fl_fader_pickup", "Ползунок не совпадает"]]],
+    ["Периметр", [["fl_perimeter", "Постоянный цвет"]]],
   ];
   const colorFields = new Map();
   function setColor(button, value) {
@@ -41,7 +46,7 @@ new QWebChannel(qt.webChannelTransport, ({objects: {panel}}) => {
       fields.append(byId("lighting-use-common-label"));
     }
     row.append(heading, fields);
-    byId("palette").append(row);
+    byId(entries[0][0].startsWith("fl_") ? "fl-palette" : "palette").append(row);
   }
   function options(id, items, selected) {
     const select = byId(id);
@@ -85,7 +90,8 @@ new QWebChannel(qt.webChannelTransport, ({objects: {panel}}) => {
     options("port", s.ports, s.port);
     byId("disconnect").disabled = !s.disconnect;
     byId("panel-status").textContent = s.connection;
-    byId("routing").hidden = !s.routing;
+    byId("routing").hidden = s.fl_studio_enabled || !s.routing;
+    byId("startup").hidden = s.fl_studio_enabled;
     if (s.routing) {
       options("input_device", s.routing.inputs, s.routing.input_device);
       options("monitor_device", s.routing.monitors, s.routing.monitor_device);
@@ -104,10 +110,14 @@ new QWebChannel(qt.webChannelTransport, ({objects: {panel}}) => {
       byId("brightness").max = unlocked ? 100 : 50;
       level("brightness", s.lighting.brightness);
       options("lighting_slot", s.lighting.options, s.lighting.slot);
-      byId("lighting-use-common-label").hidden = s.lighting.slot === "";
+      byId("lighting-palette-row").hidden = s.fl_studio_enabled;
+      byId("palette").hidden = s.fl_studio_enabled;
+      byId("fl-palette").hidden = !s.fl_studio_enabled;
+      byId("lighting-use-common-label").hidden = s.fl_studio_enabled || !s.lighting.slot;
       byId("lighting_use_common").checked = s.lighting.use_common;
       for (const [name, button] of colorFields) {
-        setColor(button, s.lighting.colors[name]);
+        const color = s.lighting.colors[name];
+        if (color !== undefined) setColor(button, color);
         button.disabled = s.lighting.use_common;
       }
     }

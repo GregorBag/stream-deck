@@ -11,10 +11,12 @@ from application.audio.models import AudioTarget
 from application.configuration.defaults import create_default_stored_configuration
 from application.desktop.ui.configuration_state import configuration_state
 from application.desktop.ui.panel_layout import SOUND_BUTTON_ORDER
+from application.fl_studio import DEFAULT_LOOP_NUMBERS, DEFAULT_TRACK_NUMBERS, MAX_PLAYLIST_NUMBER, MIXER_TRACKS
 from panel.host.lighting import LightingPalette, RgbColor
 
 if TYPE_CHECKING:
     from application.desktop.ui.main_window import MainWindowCallbacks
+    from application.fl_studio import FlStudioMode
 
 
 class MixerBridge(QObject):
@@ -28,6 +30,17 @@ class MixerBridge(QObject):
         self._state.update(
             sound_order=list(SOUND_BUTTON_ORDER), playing=[], active_voice_effect=-1,
             pickup_color=LightingPalette().fader_pickup.to_hex(),
+            has_fl_studio=callbacks.fl_studio_toggle_requested is not None,
+            fl_studio_enabled=False, fl_studio_loop=-1,
+            fl_studio_channels=[
+                dict(track=track, volume=None, pickup=None, muted=None) for track in DEFAULT_TRACK_NUMBERS
+            ],
+            fl_studio_mixer_tracks=list(MIXER_TRACKS),
+            fl_studio_sync_error="",
+            fl_studio_loop_numbers=list(DEFAULT_LOOP_NUMBERS),
+            fl_studio_track_numbers=list(DEFAULT_TRACK_NUMBERS),
+            fl_studio_max_number=MAX_PLAYLIST_NUMBER,
+            fl_studio_midi_ready=False,
         )
 
     @Property("QVariantMap", notify=state_changed)
@@ -62,10 +75,19 @@ class MixerBridge(QObject):
         if 0 <= index < len(self._state["sounds"]) and kind in ("sound", "effect"):
             QTimer.singleShot(0, self, lambda: self._callbacks.sound_import_requested(index, kind))
 
+    @Slot(str, int, int)
+    def set_fl_studio_control(self, control, index, value):
+        callback = self._callbacks.fl_studio_control_changed
+        if self._state["fl_studio_enabled"] and callback is not None:
+            callback(control, index, value)
+
     @Slot(str, int)
     def activate(self, action, index):
         # Native dialogs may run a nested event loop. Release the WebChannel call first.
         callbacks = self._callbacks
+        if action == "fl_studio" and callbacks.fl_studio_toggle_requested is not None:
+            QTimer.singleShot(0, self, callbacks.fl_studio_toggle_requested)
+            return
         if action == "save":
             QTimer.singleShot(0, self, callbacks.save_preset_requested)
             return
@@ -124,3 +146,18 @@ class StageView:
 
     def set_pickup_color(self, color: RgbColor) -> None:
         self._bridge.update(pickup_color=color.to_hex())
+
+    def set_fl_studio_mode(self, mode: "FlStudioMode") -> None:
+        self._bridge.update(
+            fl_studio_enabled=mode.enabled,
+            fl_studio_loop=mode.selected_loop if mode.selected_loop is not None else -1,
+            fl_studio_channels=[
+                dict(track=track, volume=volume, muted=muted,
+                     pickup={"direction": pickup.direction, "position": round(pickup.position * 100)} if pickup else None)
+                for track, volume, muted, pickup in zip(mode.mixer_tracks, mode.volumes, mode.muted, mode.pickups)
+            ],
+            fl_studio_sync_error=mode.error or mode.sync_error,
+            fl_studio_loop_numbers=list(mode.loop_numbers),
+            fl_studio_track_numbers=list(mode.track_numbers),
+            fl_studio_midi_ready=mode.midi_ready,
+        )

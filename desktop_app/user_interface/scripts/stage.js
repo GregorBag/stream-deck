@@ -10,31 +10,67 @@ function makeCard(template, container, index, mixer) {
   return card;
 }
 
+function addFader(card, number) {
+  const fader = document.getElementById("fader-template").content.firstElementChild.cloneNode(true);
+  card.querySelector(".reading").after(fader);
+  const range = fader.querySelector("input");
+  range.setAttribute("aria-label", "Громкость канала " + number);
+  return range;
+}
+
+function showFaderLevel(card, range, output, value, available, placeholder = "—") {
+  range.value = value;
+  range.setAttribute("aria-valuetext", available ? value + "%" : "Громкость неизвестна");
+  card.style.setProperty("--level", value + "%");
+  output.textContent = available ? value : placeholder;
+  output.nextElementSibling.hidden = !available;
+}
+
+function showPickup(range, hint, pickup, target) {
+  hint.hidden = !pickup;
+  if (pickup) {
+    hint.querySelector("span").textContent = pickup.position + "%";
+    const direction = pickup.direction === "up" ? "Поднимите" : "Опустите";
+    hint.setAttribute("aria-label", `Положение физического ползунка ${pickup.position}%. ${direction} его до ${target}%.`);
+    range.setAttribute("aria-describedby", hint.id);
+  } else {
+    range.removeAttribute("aria-describedby");
+  }
+}
+
+function addMute(card, onClick) {
+  const mute = document.getElementById("mute-template").content.firstElementChild.cloneNode(true);
+  mute.addEventListener("click", onClick);
+  card.append(mute);
+  return mute;
+}
+
+function showMute(mute, muted, channelLabel) {
+  const action = muted ? "Включить звук" : "Заглушить";
+  mute.querySelector("span").textContent = action;
+  mute.setAttribute("aria-pressed", String(Boolean(muted)));
+  mute.setAttribute("aria-label", action + ", " + channelLabel);
+}
+
 function channelStrip(index, mixer) {
   const card = makeCard("channel-template", "channels", index, mixer);
   const number = index + 1;
-  const range = card.querySelector("input");
+  const range = addFader(card, number);
   const kind = card.querySelector("select");
   const output = card.querySelector("output");
   const pickupHint = card.querySelector(".pickup-hint");
-  const pickupPosition = pickupHint.querySelector("span");
-  const mute = card.querySelector(".mute");
+  const mute = addMute(card, () => mixer.activate("mute", index));
   const program = card.querySelector(".link");
   let pending = 0;
   let dragging = false;
   let assigned = false;
   let confirmed = 0;
   card.querySelector("small").textContent = "КАНАЛ " + number;
-  range.setAttribute("aria-label", "Громкость канала " + number);
   pickupHint.id = "pickup-hint-" + number;
   kind.setAttribute("aria-label", "Назначение канала " + number);
 
   function showLevel(value) {
-    range.value = value;
-    range.setAttribute("aria-valuetext", value + "%");
-    card.style.setProperty("--level", value + "%");
-    output.textContent = assigned ? value : "—";
-    output.nextElementSibling.hidden = !assigned;
+    showFaderLevel(card, range, output, value, assigned);
   }
   function syncLevel() {
     if (!assigned || (!dragging && pending === 0)) showLevel(confirmed);
@@ -69,28 +105,15 @@ function channelStrip(index, mixer) {
   return channel => {
     assigned = channel.assigned;
     confirmed = channel.volume;
-    const pickup = channel.pickup;
-    pickupHint.hidden = !pickup;
-    if (pickup) {
-      const up = pickup.direction === "up";
-      pickupPosition.textContent = pickup.position + "%";
-      pickupHint.setAttribute("aria-label", "Положение физического ползунка " + pickup.position + "%. "
-        + (up ? "Поднимите" : "Опустите") + " его до " + confirmed + "%.");
-      range.setAttribute("aria-describedby", pickupHint.id);
-    } else {
-      range.removeAttribute("aria-describedby");
-    }
+    showPickup(range, pickupHint, channel.pickup, confirmed);
     card.classList.toggle("free", !assigned);
     card.querySelector("h3").textContent = channel.name;
     kind.value = channel.kind;
     program.hidden = !channel.application_enabled;
     program.disabled = !channel.application_enabled;
     range.disabled = mute.disabled = !assigned;
-    const muteAction = channel.muted ? "Включить звук" : "Заглушить";
-    mute.querySelector("span").textContent = muteAction;
     mute.querySelector("use").setAttribute("href", channel.kind === "microphone" ? "#mic" : "#speaker");
-    mute.setAttribute("aria-pressed", String(channel.muted));
-    mute.setAttribute("aria-label", muteAction + ", канал " + number);
+    showMute(mute, channel.muted, "канал " + number);
     card.querySelector(".availability").textContent = channel.availability_text;
     syncLevel();
   };
@@ -161,20 +184,91 @@ function presetCard(index, mixer) {
   };
 }
 
+function flChannelStrip(index, mixer) {
+  const card = makeCard("fl-channel-template", "fl-mixer", index, mixer);
+  const number = index + 1;
+  const range = addFader(card, number);
+  const output = card.querySelector("output");
+  const pickupHint = card.querySelector(".pickup-hint");
+  const select = card.querySelector("select");
+  const mute = addMute(card, () => mixer.set_fl_studio_control("mute", index, 0));
+  pickupHint.id = "fl-pickup-hint-" + number;
+  card.querySelector("small").textContent = "КАНАЛ " + number;
+  select.setAttribute("aria-label", "Назначение канала " + number + " в FL Studio");
+  select.replaceChildren(...mixer.state.fl_studio_mixer_tracks.map(track =>
+    new Option(track === 0 ? "Master" : "Insert " + track, track)));
+  select.addEventListener("change", () => mixer.set_fl_studio_control("mixer_track", index, Number(select.value)));
+  range.addEventListener("input", () => {
+    showFaderLevel(card, range, output, range.valueAsNumber, true);
+    mixer.set_fl_studio_control("volume", index, range.valueAsNumber);
+  });
+  return ({track, volume, pickup, muted}, midiReady) => {
+    select.value = track;
+    range.disabled = !midiReady || volume === null;
+    mute.disabled = !midiReady || muted === null;
+    showFaderLevel(card, range, output, volume ?? 0, midiReady && volume !== null, "…");
+    showPickup(range, pickupHint, pickup, volume);
+    showMute(mute, muted, select.selectedOptions[0].text);
+  };
+}
+
+function flNumberCard(container, control, label, index, buttonNumber, mixer) {
+  const card = makeCard("fl-number-template", container, index, mixer);
+  const input = card.querySelector("input");
+  const caption = card.querySelector("label");
+  let confirmed;
+  input.id = container + "-" + index;
+  caption.htmlFor = input.id;
+  caption.textContent = label;
+  input.setAttribute("aria-label", label + " кнопка " + buttonNumber);
+  input.max = mixer.state.fl_studio_max_number;
+  input.addEventListener("change", () => {
+    if (input.validity.valid) mixer.set_fl_studio_control(control, index, input.valueAsNumber);
+    else input.value = confirmed;
+  });
+  return (value, selected) => {
+    if (confirmed !== value) {
+      confirmed = value;
+      input.value = value;
+    }
+    if (control === "loop") card.setAttribute("aria-current", String(selected));
+  };
+}
+
 function connectMixer(channel) {
   const mixer = channel.objects.mixer;
   const strips = mixer.state.channels.map((_, i) => channelStrip(i, mixer));
   const pads = mixer.state.sound_order.map(i => [i, soundPad(i, mixer)]);
   const presets = mixer.state.presets.map((_, i) => presetCard(i, mixer));
+  const loops = mixer.state.sound_order.map(i => [i,
+    flNumberCard("fl-loops", "loop", "Номер лупа:", i, mixer.state.sounds[i].number, mixer)]);
+  const tracks = mixer.state.fl_studio_track_numbers.map((_, i) =>
+    flNumberCard("fl-tracks", "track", "Номер дорожки:", i, i + 13, mixer));
+  const flStrips = mixer.state.fl_studio_channels.map((_, i) => flChannelStrip(i, mixer));
+  const flMixerStatus = document.getElementById("fl-mixer-status");
+  const flStudioMode = document.getElementById("fl-studio-mode");
+  const save = document.getElementById("save");
+  flStudioMode.onclick = () => mixer.activate("fl_studio", 0);
+
   function render() {
     const state = mixer.state;
-    document.getElementById("channels").style.setProperty("--pickup-color", state.pickup_color);
+    flStudioMode.hidden = !state.has_fl_studio;
+    save.hidden = state.fl_studio_enabled;
+    document.getElementById("mixer-configuration").hidden = state.fl_studio_enabled;
+    document.getElementById("fl-configuration").hidden = !state.fl_studio_enabled;
+    flStudioMode.setAttribute("aria-pressed", String(state.fl_studio_enabled));
+    flStudioMode.textContent = state.fl_studio_enabled ? "Вернуться в обычный режим" : "Перейти в режим FL Studio";
+    loops.forEach(([i, update]) => update(state.fl_studio_loop_numbers[i], state.fl_studio_loop === i));
+    tracks.forEach((update, i) => update(state.fl_studio_track_numbers[i]));
+    flStrips.forEach((update, i) => update(state.fl_studio_channels[i], state.fl_studio_midi_ready));
+    flMixerStatus.hidden = !state.fl_studio_sync_error;
+    flMixerStatus.textContent = state.fl_studio_sync_error;
+    document.querySelector(".configuration-main").style.setProperty("--pickup-color", state.pickup_color);
     strips.forEach((update, i) => update(state.channels[i]));
     pads.forEach(([i, update]) => update(state.sounds[i], state.playing.includes(i), state.active_voice_effect === i));
     presets.forEach((update, i) => update(state.presets[i]));
   }
   mixer.state_changed.connect(render);
-  const save = document.getElementById("save");
   save.addEventListener("click", () => mixer.activate("save", 0));
   render();
   save.disabled = false;

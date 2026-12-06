@@ -32,13 +32,20 @@ def test_brightness_caps_all_rgb_components():
 
 def test_older_lighting_settings_get_default_colors_for_missing_fields(tmp_path):
     path = tmp_path / "lighting.json"
-    path.write_text('{"schema_version": 1, "sound_playing": "#123456"}', encoding="utf-8")
+    path.write_text(
+        '{"schema_version": 1, "sound_playing": "#123456",'
+        ' "fl_studio": {"fl_track_launch": "#204060", "fl_track_mute": "#602040"}}',
+        encoding="utf-8",
+    )
     settings = LightingSettingsRepository(path).load()
     assert settings.sound_playing == RgbColor.parse("#123456")
     assert settings.voice_effect_active == LightingSettings().voice_effect_active
     assert settings.voice_effect_ready == LightingSettings().voice_effect_ready
     assert settings.voice_effect_ready != settings.sound_ready
     assert settings.fader_pickup == RgbColor(255, 215, 0)
+    assert settings.fl_studio.fl_track_active == RgbColor.parse("#204060")
+    assert settings.fl_studio.fl_channel_muted == RgbColor.parse("#602040")
+    assert settings.fl_studio.fl_channel_active == LightingSettings().fl_studio.fl_channel_active
 
 
 def test_settings_persist_separately_and_preserve_corrupt_original(tmp_path):

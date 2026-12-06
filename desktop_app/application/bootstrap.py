@@ -7,7 +7,7 @@ from pathlib import Path
 from collections.abc import Callable, Sequence
 import sys
 
-from PySide6.QtCore import QCoreApplication
+from PySide6.QtCore import QCoreApplication, QTimer
 from PySide6.QtWidgets import QApplication
 
 from application.controllers.app_controller import AppController
@@ -17,6 +17,7 @@ from application.desktop.autostart import (
     build_background_command,
 )
 from application.logging_setup import configure_logging
+from application.fl_studio import FlStudioMode
 from application.controllers.settings_controller import SettingsController
 from application.desktop.single_instance import SingleInstanceController
 from application.audio.service import AudioService, UnavailableAudioBackend
@@ -77,6 +78,7 @@ class RunningApplication:
     audio_routing_service: AudioRoutingService
     audio_device_registry: QtAudioDeviceRegistry
     panel_coordinator: PanelCoordinator
+    fl_studio: FlStudioMode
     controller: AppController
     single_instance: SingleInstanceController
     draft_available: bool
@@ -88,6 +90,7 @@ class RunningApplication:
             return
         self._closed = True
         self.panel_coordinator.close()
+        self.fl_studio.close()
         self.sound_playback.close()
         self.audio_routing_service.close()
         self.audio_coordinator.close()
@@ -156,6 +159,12 @@ def build_application(data_root: Path | None = None) -> RunningApplication:
             raise RuntimeError("Контроллер приложения ещё не создан")
         return controller_reference[0]
 
+    def toggle_fl_studio_mode() -> None:
+        try:
+            controller().set_fl_studio_enabled(not fl_studio.enabled)
+        except OSError as error:
+            dialogs.show_error("FL Studio", str(error))
+
     main_window = MainWindow(
         MainWindowCallbacks(
             channel_kind_changed=lambda index, kind: controller().set_channel(
@@ -177,6 +186,8 @@ def build_application(data_root: Path | None = None) -> RunningApplication:
             save_preset_requested=lambda: controller().save_active_to_preset(),
             load_preset_requested=lambda index: controller().load_preset(index),
             edit_preset_requested=lambda index: controller().edit_preset(index),
+            fl_studio_toggle_requested=toggle_fl_studio_mode,
+            fl_studio_control_changed=lambda control, index, value: fl_studio.set_control(control, index, value),
         )
     )
     panel_status_consumers = []
@@ -197,15 +208,70 @@ def build_application(data_root: Path | None = None) -> RunningApplication:
     panel_coordinator = PanelCoordinator(receive_panel_events, report_panel_status, on_sample=receive_panel_sample)
     settings_controller_reference: list[SettingsController] = []
     playing_buttons: set[int] = set()
+    fl_lighting_state = None
+    last_lighting_frame = None
+
+    def fl_channel_lighting() -> tuple[tuple[bool | None, ...], frozenset[int]]:
+        muted = fl_studio.muted
+        if not fl_studio.midi_ready:
+            return (None,) * len(muted), frozenset()
+        return muted, frozenset(index for index, pickup in enumerate(fl_studio.pickups) if pickup is not None)
+
+    def refresh_fl_studio() -> None:
+        nonlocal fl_lighting_state
+        main_window.set_fl_studio_mode(fl_studio)
+        settings_dialog.set_fl_studio_mode(fl_studio.enabled)
+        if fl_studio.midi_ready and not fl_feedback_timer.isActive():
+            fl_feedback_timer.start()
+            if None in fl_studio.volumes or None in fl_studio.muted:
+                fl_initial_feedback_timer.start()
+        elif not fl_studio.midi_ready:
+            fl_feedback_timer.stop()
+            fl_initial_feedback_timer.stop()
+        lighting_state = (
+            fl_studio.enabled, fl_studio.selected_loop, fl_channel_lighting(),
+            fl_studio.midi_ready, fl_studio.sync_error,
+        )
+        if lighting_state != fl_lighting_state:
+            fl_lighting_state = lighting_state
+            refresh_panel_lighting()
+
+    fl_studio = FlStudioMode(refresh_fl_studio)
+    fl_initial_feedback_timer = QTimer(main_window.widget)
+    fl_initial_feedback_timer.setInterval(10)
+
+    def receive_initial_fl_feedback() -> None:
+        fl_studio.receive_feedback()
+        if None not in fl_studio.volumes and None not in fl_studio.muted:
+            fl_initial_feedback_timer.stop()
+
+    def poll_fl_feedback() -> None:
+        fl_initial_feedback_timer.stop()
+        fl_studio.poll_feedback()
+
+    fl_initial_feedback_timer.timeout.connect(receive_initial_fl_feedback)
+    fl_feedback_timer = QTimer(main_window.widget)
+    fl_feedback_timer.setInterval(100)
+    fl_feedback_timer.timeout.connect(poll_fl_feedback)
 
     def refresh_panel_lighting(stored=None) -> None:
+        nonlocal last_lighting_frame
         if not settings_controller_reference:
             return
         waiting_faders = frozenset(controller().pending_fader_pickups) if controller_reference else frozenset()
         current = settings_controller_reference[0].lighting_settings()
         stored = stored or configuration_service.stored_configuration
-        main_window.set_pickup_color(current.palette_for(stored.active_preset_slot).fader_pickup)
+        fl_muted_channels, fl_waiting_faders = fl_channel_lighting()
+        if fl_studio.enabled:
+            waiting_faders = fl_waiting_faders
+            pickup_color = current.fl_studio.fl_fader_pickup
+        else:
+            pickup_color = current.palette_for(stored.active_preset_slot).fader_pickup
+        main_window.set_pickup_color(pickup_color)
         brightness = round(current.brightness * 100)
+        pending_mute_colors = ((0, 0, 0),) * len(fl_muted_channels)
+        if last_lighting_frame is not None and fl_studio.midi_ready and not fl_studio.sync_error:
+            pending_mute_colors = last_lighting_frame.buttons[8:12]
         frame = build_lighting_frame(
             stored,
             replace(current, brightness=brightness / 100),
@@ -213,7 +279,12 @@ def build_application(data_root: Path | None = None) -> RunningApplication:
             playing_buttons=frozenset(playing_buttons),
             active_voice_effect_index=controller().active_voice_effect_index if controller_reference else None,
             waiting_faders=waiting_faders,
+            fl_studio_enabled=fl_studio.enabled,
+            selected_loop=fl_studio.selected_loop,
+            fl_muted_channels=fl_muted_channels,
+            fl_pending_mute_colors=pending_mute_colors,
         )
+        last_lighting_frame = frame
         panel_coordinator.set_lighting(LedUpdate(brightness, frame.perimeter + frame.buttons))
 
     routing_status_consumers: list[Callable[[AudioRoutingStatus], None]] = []
@@ -305,6 +376,7 @@ def build_application(data_root: Path | None = None) -> RunningApplication:
         on_lighting_change=lambda settings: refresh_panel_lighting(),
     )
     settings_controller_reference.append(settings_controller)
+
     settings_dialog = SettingsDialog(
         settings_controller,
         dialogs.show_error,
@@ -354,6 +426,7 @@ def build_application(data_root: Path | None = None) -> RunningApplication:
         on_configuration_change=refresh_panel_lighting,
         restore_panel_connection=settings_controller.restore_panel_connection,
         on_voice_effect_change=refresh_panel_lighting,
+        fl_studio=fl_studio,
     )
     controller_reference.append(app_controller)
     refresh_panel_lighting()
@@ -373,6 +446,7 @@ def build_application(data_root: Path | None = None) -> RunningApplication:
         audio_routing_service=audio_routing_service,
         audio_device_registry=audio_device_registry,
         panel_coordinator=panel_coordinator,
+        fl_studio=fl_studio,
         controller=app_controller,
         single_instance=SingleInstanceController(),
         draft_available=draft_available,

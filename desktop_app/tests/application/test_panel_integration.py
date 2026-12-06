@@ -331,6 +331,106 @@ def test_emulated_buttons_route_once_and_lighting_follows_mute(qtbot, tmp_path, 
     assert not running.panel_coordinator.is_running
 
 
+def test_fl_studio_shortcut_switches_both_screens_and_uses_its_own_colors(
+    qtbot, tmp_path, monkeypatch, stage_browser,
+):
+    from application.desktop.ui.color_dialog import ColorDialog
+    from application.fl_studio import FlStudioMode
+    from panel.host.lighting import LightingSettingsRepository, RgbColor
+
+    color = RgbColor(32, 64, 96)
+    mixer_feedback = []
+    monkeypatch.setattr(bootstrap, "FlStudioMode", lambda change: FlStudioMode(
+        change, lambda _: SimpleNamespace(send_control_change=lambda *_: None, close=lambda: None),
+        lambda *_: SimpleNamespace(
+            read=lambda: tuple(mixer_feedback),
+            close=lambda: None,
+        ),
+    ))
+
+    def choose(dialog):
+        dialog.color = color
+        return True
+
+    monkeypatch.setattr(ColorDialog, "run", choose)
+    running, transports = build_running(qtbot, tmp_path, monkeypatch)
+    try:
+        running.panel_coordinator.select_port(EMULATOR_PORT)
+        qtbot.waitUntil(lambda: running.panel_coordinator.status.code == "connected")
+
+        def led_frames():
+            return [
+                message for data in transports[0].sent for message in StreamDecoder().feed(data).messages
+                if isinstance(message, LedUpdate)
+            ]
+
+        qtbot.waitUntil(lambda: bool(led_frames()) and led_frames()[-1].colors[16] != (0, 0, 0))
+        running.main_window.widget.resize(880, 570)
+        running.main_window.show_page("settings")
+        settings = stage_browser(running.settings_dialog.widget)
+        settings.change("#lighting_slot", "2")
+        settings.expect("#lighting_slot", "el.value", "2")
+        assert settings.element("#lighting_slot", "Array.from(el.options, o => o.text).includes('FL Studio')") is False
+
+        running.main_window.show_page("configuration")
+        page = stage_browser(running.main_window.configuration_view_.widget)
+        button = "#fl-studio-mode"
+        page.expect(button, "el.textContent", "Перейти в режим FL Studio")
+        page.expect(button, "getComputedStyle(el).backgroundColor", "rgb(169, 233, 90)")
+        position = page.element(button, "[el.offsetLeft, el.offsetTop]")
+        previous_frame = led_frames()[-1]
+        page.click(button)
+        page.expect(button, "el.textContent", "Вернуться в обычный режим")
+        page.expect(button, "getComputedStyle(el).backgroundColor", "rgb(169, 233, 90)")
+        page.expect(button, "[el.offsetLeft, el.offsetTop]", position)
+        page.expect("#mixer-configuration", "el.hidden", True)
+        page.expect("#fl-configuration", "el.hidden", False)
+        qtbot.waitUntil(lambda: led_frames()[-1].colors[20] != previous_frame.colors[20])
+        assert led_frames()[-1].colors[16:20] == previous_frame.colors[16:20]
+        mixer_feedback.extend(((1, 0), (2, 0), (3, 127), (33, 0), (34, 127), (35, 0)))
+        page.expect("#fl-mixer output", "el.textContent", "0")
+        running.panel_coordinator.press_emulated_button(1)
+        page.expect("#fl-loops li:nth-child(2)", "el.getAttribute('aria-current')", "true")
+        page.expect("#fl-loops li:nth-child(2)", "getComputedStyle(el).borderTopColor", "rgb(169, 233, 90)")
+
+        running.main_window.show_page("settings")
+        settings.expect("#routing", "el.hidden", True)
+        settings.expect("#lighting-palette-row", "el.hidden", True)
+        settings.expect("#fl-palette", "el.hidden", False)
+        settings.expect("#fl_track_active", "el.textContent", "Активна")
+        settings.expect(
+            "#fl_channel_active", "Array.from(el.parentElement.children, button => button.textContent)",
+            ["Активен", "Заглушён", "Ползунок не совпадает"],
+        )
+        assert settings.evaluate("""Array.from(document.querySelectorAll('#fl-palette .colors'), row => {
+            const right = el => el.getBoundingClientRect().right;
+            return Math.abs(right(row.lastElementChild) - right(row)) < 1;
+        }).every(Boolean)""")
+        settings.click("#fl_loop_selected")
+        settings.expect("#fl_loop_selected", "el.value", "#204060")
+        settings.click("#fl_fader_pickup")
+        settings.expect("#fl_fader_pickup", "el.value", "#204060")
+        saved = LightingSettingsRepository(running.paths.root / "lighting.json").load()
+        assert saved.fl_studio.fl_loop_selected == color
+        assert saved.sound_playing != color
+        qtbot.waitUntil(lambda: any(
+            isinstance(message, LedUpdate) and message.colors[9] == (16, 32, 48)
+            and message.colors[16:20] == ((0, 128, 0), (128, 0, 0), (16, 32, 48), (0, 0, 0))
+            for data in transports[0].sent for message in StreamDecoder().feed(data).messages
+        ))
+
+        running.main_window.show_page("configuration")
+        page.click(button)
+        page.expect("#mixer-configuration", "el.hidden", False)
+        page.expect(button, "el.textContent", "Перейти в режим FL Studio")
+        assert not running.fl_studio.enabled
+        running.main_window.show_page("settings")
+        settings.expect("#lighting-palette-row", "el.hidden", False)
+        settings.expect("#lighting_slot", "el.value", "2")
+    finally:
+        running.close()
+
+
 def test_pickup_color_changes_the_hint_and_panel_light(qtbot, tmp_path, monkeypatch, stage_browser):
     from application.desktop.ui.color_dialog import ColorDialog
     from panel.host.lighting import LightingSettingsRepository, RgbColor

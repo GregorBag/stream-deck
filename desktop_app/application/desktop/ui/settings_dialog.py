@@ -8,7 +8,7 @@ from application.configuration.models import PRESET_COUNT
 from application.desktop.ui.color_dialog import ColorDialog
 
 from application.desktop.web_page import WebPanel
-from panel.host.lighting import COLOR_LABELS, LightingPalette, SlotLighting
+from panel.host.lighting import COLOR_LABELS, FL_STUDIO_COLOR_LABELS, LightingPalette, SlotLighting
 from panel.host.protocol import CalibrationCommand, CalibrationReply
 from panel.host.transport import EMULATOR_PORT
 
@@ -33,10 +33,13 @@ def device_options(devices, selected):
 
 
 class SettingsDialog(WebPanel):
-    def __init__(self, controller, show_error, parent=None, *, preset_names=None):
+    def __init__(
+        self, controller, show_error, parent=None, *, preset_names=None,
+    ):
         super().__init__("settings.html", "settings_page", dict(
             autostart=False, routing=None, lighting=None, ports=[], port="",
             has_panel=hasattr(controller, "panel_ports"), disconnect=False,
+            fl_studio_enabled=False,
             connection="Панель не подключена", microphone="Состояние ещё не определено",
             calibration_available=False, calibration_step="START", calibration_busy=False,
             calibration_message="Подключите панель для калибровки.",
@@ -45,7 +48,7 @@ class SettingsDialog(WebPanel):
         self._controller = controller
         self._show_error = show_error
         self._preset_names = preset_names or (lambda: (None,) * PRESET_COUNT)
-        self._lighting_slot = None
+        self._lighting_slot: int | None = None
         self._brightness_unlocked = False
         self._selected_panel_port = ""
         self._calibration_pending: CalibrationCommand | None = None
@@ -60,12 +63,14 @@ class SettingsDialog(WebPanel):
 
     def refresh(self):
         changes = dict(revision=self.state["revision"] + 1)
-        try:
-            changes["autostart"] = self._controller.autostart_enabled()
-        except OSError as error:
-            self._show_error("Автозапуск", str(error))
-            changes["autostart"] = False
-        if hasattr(self._controller, "routing_settings"):
+        fl_studio_enabled = self.state["fl_studio_enabled"]
+        if not fl_studio_enabled:
+            try:
+                changes["autostart"] = self._controller.autostart_enabled()
+            except OSError as error:
+                self._show_error("Автозапуск", str(error))
+                changes["autostart"] = False
+        if not fl_studio_enabled and hasattr(self._controller, "routing_settings"):
             settings = self._controller.routing_settings()
             monitors = device_options(self._controller.monitor_devices(), None)
             monitor_device = settings.monitor_device_id or ""
@@ -96,6 +101,12 @@ class SettingsDialog(WebPanel):
         if value and not any(option["value"] == value for option in options):
             options.append(dict(value=value, text=f"Недоступен — {value}"))
         self.update(ports=options, port=value)
+
+    def set_fl_studio_mode(self, enabled: bool) -> None:
+        changes = dict(fl_studio_enabled=enabled)
+        if enabled != self.state["fl_studio_enabled"] and hasattr(self._controller, "lighting_settings"):
+            changes.update(lighting=self._lighting_state(enabled), revision=self.state["revision"] + 1)
+        self.update(**changes)
 
     def set_panel_connection_status(self, status):
         selected = self._controller.selected_panel_port() or ""
@@ -222,10 +233,10 @@ class SettingsDialog(WebPanel):
             self.update(autostart=enabled)
             self.state_changed.emit()
         elif action == "lighting_slot":
-            if value in ("", *(str(slot) for slot in range(1, PRESET_COUNT + 1))):
+            if not self.state["fl_studio_enabled"] and value in ("", *(str(slot) for slot in range(1, PRESET_COUNT + 1))):
                 self._lighting_slot = int(value) if value else None
                 self._refresh_lighting()
-        elif action == "lighting_use_common" and self._lighting_slot is not None:
+        elif action == "lighting_use_common" and not self.state["fl_studio_enabled"] and self._lighting_slot is not None:
             current = controller.lighting_settings()
             slot = self._lighting_slot
             custom = current.slots[slot - 1]
@@ -270,17 +281,19 @@ class SettingsDialog(WebPanel):
                 self._show_error("Виртуальный микрофон", str(error))
                 self.state_changed.emit()
 
-    def _lighting_state(self):
+    def _lighting_state(self, fl_studio_enabled: bool | None = None):
+        if fl_studio_enabled is None:
+            fl_studio_enabled = self.state["fl_studio_enabled"]
         lighting = self._controller.lighting_settings()
         slot = self._lighting_slot
-        palette = lighting.palette_for(slot)
+        palette = lighting.fl_studio if fl_studio_enabled else lighting.palette_for(slot)
         options = [dict(value="", text="Общая")]
         for index, name in enumerate(self._preset_names(), 1):
             options.append(dict(value=str(index), text=f"{index} · {name or 'Пусто'}"))
         return dict(
             brightness=round(lighting.brightness * 100), unlocked=self._brightness_unlocked,
             options=options, slot=str(slot) if slot is not None else "",
-            use_common=slot is not None and palette is lighting,
+            use_common=not fl_studio_enabled and slot is not None and palette is lighting,
             colors={name: color.to_hex() for name, color in palette.colors().items()},
         )
 
@@ -289,21 +302,24 @@ class SettingsDialog(WebPanel):
 
     @Slot(str)
     def choose_color(self, name):
-        if name in COLOR_LABELS:
+        if name in COLOR_LABELS or name in FL_STUDIO_COLOR_LABELS:
             QTimer.singleShot(0, self, lambda: self._choose_color(name))
 
     def _choose_color(self, name):
         slot = self._lighting_slot
+        fl_studio_enabled = self.state["fl_studio_enabled"]
         current = self._controller.lighting_settings()
-        palette = current.palette_for(slot)
-        if slot is not None and palette is current:
+        palette = current.fl_studio if fl_studio_enabled else current.palette_for(slot)
+        if (slot is not None and palette is current) or name not in palette.colors():
             return
         initial = getattr(palette, name)
         dialog = ColorDialog(initial, self.widget)
         if not dialog.run() or dialog.color == initial:
             return
         current = self._controller.lighting_settings()
-        if slot is None:
+        if fl_studio_enabled:
+            updated = replace(current, fl_studio=replace(current.fl_studio, **{name: dialog.color}))
+        elif slot is None:
             updated = replace(current, **{name: dialog.color})
         else:
             custom = current.slots[slot - 1]

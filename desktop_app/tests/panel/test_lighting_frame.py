@@ -2,7 +2,7 @@ from dataclasses import replace
 
 from application.configuration.defaults import create_default_stored_configuration
 from application.configuration.models import PresetConfig, SoundButtonConfig
-from panel.host.lighting import LightingPalette, LightingSettings, RgbColor, SlotLighting
+from panel.host.lighting import FlStudioPalette, LightingPalette, LightingSettings, RgbColor, SlotLighting
 from panel.host.lighting_frame import build_lighting_frame
 
 
@@ -20,6 +20,31 @@ def test_frame_uses_active_slot_palette_and_common_brightness():
         )
         assert frame.perimeter == (expected,) * 8
         assert frame.buttons[8] == ((8, 16, 24) if slot == 1 else settings.fader_pickup.to_rgb(0.25))
+
+
+def test_fl_studio_frame_uses_its_own_palette():
+    stored = create_default_stored_configuration()
+    palette = FlStudioPalette(
+        fl_loop_ready=RgbColor(8, 16, 24), fl_loop_selected=RgbColor(32, 40, 48),
+        fl_channel_active=RgbColor(56, 64, 72), fl_track_active=RgbColor(80, 88, 96),
+        fl_channel_muted=RgbColor(64, 0, 0), fl_fader_pickup=RgbColor(80, 40, 0),
+        fl_perimeter=RgbColor(104, 112, 120),
+    )
+    settings = LightingSettings(brightness=0.25, fl_studio=palette)
+    frame = build_lighting_frame(
+        stored, settings, connected=True, fl_studio_enabled=True, selected_loop=1,
+        fl_muted_channels=(False, True, True, None), waiting_faders=frozenset({2}),
+    )
+    assert frame.buttons[:8] == ((2, 4, 6), (8, 10, 12)) + ((2, 4, 6),) * 6
+    assert frame.buttons[8:12] == ((14, 16, 18), (16, 0, 0), (20, 10, 0), (0, 0, 0))
+    assert frame.buttons[12:] == ((20, 22, 24),) * 4
+    pending = build_lighting_frame(
+        stored, settings, connected=True, fl_studio_enabled=True,
+        fl_muted_channels=(False, None, None, None), fl_pending_mute_colors=((1, 2, 3),) * 4,
+    )
+    assert pending.buttons[8:12] == ((14, 16, 18), (1, 2, 3), (1, 2, 3), (1, 2, 3))
+    assert frame.perimeter == ((26, 28, 30),) * 8
+    assert build_lighting_frame(stored, settings, connected=True).perimeter == (settings.perimeter.to_rgb(0.25),) * 8
 
 
 def test_disconnection_blinks_only_perimeter_at_one_hertz():

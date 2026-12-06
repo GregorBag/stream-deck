@@ -41,6 +41,7 @@ class AppController:
         on_configuration_change=None,
         restore_panel_connection=None,
         on_voice_effect_change=None,
+        fl_studio=None,
     ):
         self._configuration_service = configuration_service
         self._editor = editor
@@ -61,6 +62,7 @@ class AppController:
         self._audio_revision = 0
         self._faders = tuple(FaderPickup() for _ in range(4))
         self._physical_connected = False
+        self._fl_studio = fl_studio
         self._event_router = PanelEventRouter(
             self.set_volume,
             self.toggle_mute,
@@ -407,6 +409,8 @@ class AppController:
         connected = status.code == "connected"
         if connected != self._physical_connected:
             self._physical_connected = connected
+            if self._fl_studio is not None:
+                self._fl_studio.reset_panel()
             for fader in self._faders:
                 fader.reset()
             self._refresh()
@@ -414,6 +418,10 @@ class AppController:
     def handle_panel_sample(self, sample: PanelSample) -> None:
         if not self._physical_connected:
             return
+        if self._fl_studio is not None:
+            self._fl_studio.handle_sample(sample)
+            if self._fl_studio.enabled:
+                return
         if sample.is_initial:
             for fader in self._faders:
                 fader.reset()
@@ -438,6 +446,13 @@ class AppController:
         # Пресет сохраняет состояние на момент нажатия и заново включает подхват.
         for event in sample.events:
             self.handle_panel_event(event)
+        self._refresh()
+
+    def set_fl_studio_enabled(self, enabled: bool) -> None:
+        self._fl_studio.set_enabled(enabled)
+        self._audio_coordinator.end_fader_batch()
+        for fader in self._faders:
+            fader.reset()
         self._refresh()
 
     def handle_instance_command(self, command: str) -> None:

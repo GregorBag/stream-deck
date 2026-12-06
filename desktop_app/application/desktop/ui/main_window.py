@@ -2,7 +2,7 @@
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
 from PySide6.QtCore import QSize, Qt
 from PySide6.QtWidgets import (
@@ -25,6 +25,9 @@ from panel.host.connection import PanelConnectionStatus
 from panel.host.fader_pickup import FaderPickupStatus
 from panel.host.lighting import RgbColor
 
+if TYPE_CHECKING:
+    from application.fl_studio import FlStudioMode
+
 NAV_ICON_COLOR = "#a9e95a"
 
 @dataclass(frozen=True)
@@ -39,6 +42,8 @@ class MainWindowCallbacks:
     load_preset_requested: Callable[[int], None]
     edit_preset_requested: Callable[[int], None]
     sound_requested: Callable[[int], None]
+    fl_studio_toggle_requested: Callable[[], None] | None = None
+    fl_studio_control_changed: Callable[[str, int, int], None] | None = None
 
 
 class MainWindow:
@@ -130,6 +135,9 @@ class MainWindow:
 
     def set_pickup_color(self, color: RgbColor) -> None:
         self.configuration_view_.set_pickup_color(color)
+
+    def set_fl_studio_mode(self, mode: "FlStudioMode") -> None:
+        self.configuration_view_.set_fl_studio_mode(mode)
 
     def set_panel_connection_status(self, status: PanelConnectionStatus) -> None:
         text = {

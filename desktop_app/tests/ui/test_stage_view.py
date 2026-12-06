@@ -98,7 +98,7 @@ def test_presets_with_voice_effects_fit_in_compact_configuration(qtbot, stage_br
     assert page.evaluate("document.querySelector('h1') === null")
     assert page.evaluate("""(() => {
         const presets = document.getElementById('presets').getBoundingClientRect();
-        const save = document.querySelector('.memory #save').getBoundingClientRect();
+        const save = document.getElementById('save').getBoundingClientRect();
         const top = document.querySelector('main h2').getBoundingClientRect().top;
         return top <= 12 && save.top >= presets.bottom && save.bottom <= innerHeight;
     })()""")
@@ -107,7 +107,7 @@ def test_presets_with_voice_effects_fit_in_compact_configuration(qtbot, stage_br
 
 def test_sound_names_wrap_to_three_lines_in_compact_configuration(qtbot, stage_browser):
     recorder = CallbackRecorder()
-    view = StageView(recorder.callbacks())
+    view = StageView(replace(recorder.callbacks(), fl_studio_toggle_requested=lambda: None))
     qtbot.addWidget(view.widget)
     stored = make_stored_configuration()
     long_name = "ОченьДлинноеНазваниеБезПробелов" * 4
@@ -126,9 +126,116 @@ def test_sound_names_wrap_to_three_lines_in_compact_configuration(qtbot, stage_b
         const actions = pad.querySelector('.actions').getBoundingClientRect();
         return title.bottom <= actions.top && actions.bottom <= pad.getBoundingClientRect().bottom;
     })""")
-    assert page.evaluate("document.querySelector('#sounds').getBoundingClientRect().bottom <= document.querySelector('.memory').getBoundingClientRect().top")
+    assert page.evaluate("document.querySelector('.sound-scroll').getBoundingClientRect().right <= document.querySelector('#channels').getBoundingClientRect().left")
     page.click('.pad[data-index="7"] .sound-name')
     qtbot.waitUntil(lambda: recorder.calls == [("play", 7)])
+
+
+@pytest.mark.parametrize("width,height", [(880, 515), (1280, 765), (1920, 900)])
+def test_mode_switch_and_save_align_with_channels_and_sound_buttons(qtbot, stage_browser, width, height):
+    from types import SimpleNamespace
+
+    from application.fl_studio import FlStudioMode
+
+    recorder = CallbackRecorder()
+    messages = []
+
+    class Output:
+        def send_control_change(self, controller, value, *, channel=0):
+            messages.append((controller, value, channel))
+
+        def close(self):
+            pass
+
+    mode = FlStudioMode(
+        lambda: view.set_fl_studio_mode(mode),
+        lambda _name: Output(),
+        lambda *_: SimpleNamespace(
+            read=lambda: ((1, 90), (2, 64), (3, 32), (4, 0), (33, 0), (0, 127), (32, 127)),
+            close=lambda: None,
+        ),
+    )
+    callbacks = replace(
+        recorder.callbacks(),
+        fl_studio_toggle_requested=lambda: mode.set_enabled(not mode.enabled),
+        fl_studio_control_changed=mode.set_control,
+    )
+    view = StageView(callbacks)
+    qtbot.addWidget(view.widget)
+    stored = make_stored_configuration()
+    buttons = (SoundButtonConfig("intro.mp3", "Заставка"),) * 7
+    effect = SoundButtonConfig(display_name="ДлинноеНазваниеЭффекта" * 4, voice_effect="robot")
+    panel = replace(stored.active, sound_buttons=(buttons[0], effect, *buttons[1:]))
+    view.render(replace(stored, active=panel, presets=(PresetConfig("Эфир", panel),) * 4))
+    view.widget.resize(width, height)
+    view.widget.show()
+    page = stage_browser(view.widget)
+
+    assert page.evaluate("""(() => {
+        const box = el => el.getBoundingClientRect();
+        const bounds = selector => box(document.querySelector(selector));
+        const [first, ...others] = [...document.querySelectorAll('#sounds .pad')].map(box);
+        const last = others.at(-1);
+        const toggle = bounds('#fl-studio-mode');
+        const save = bounds('#save');
+        const channels = bounds('#channels');
+        const same = (left, right) => Math.abs(left - right) < 1;
+        return same(toggle.left, first.left) && same(toggle.right, last.right)
+            && same(toggle.top, save.top) && same(toggle.bottom, save.bottom)
+            && same(toggle.bottom, channels.bottom) && last.bottom <= toggle.top
+            && last.bottom <= bounds('.sound-scroll').bottom + 1
+            && others.every(pad => same(pad.height, first.height));
+    })()""")
+    page.click('.pad[data-index="7"] .sound-name')
+    qtbot.waitUntil(lambda: recorder.calls == [("play", 7)])
+
+    def sizes(selector):
+        return page.evaluate(f"""Array.from(document.querySelectorAll({selector!r}), el => {{
+            const {{width, height}} = el.getBoundingClientRect();
+            return [width, height];
+        }})""")
+
+    size_before = sizes("#fl-studio-mode, #sounds .pad")
+    page.click("#fl-studio-mode")
+    page.expect("#fl-configuration", "el.hidden", False)
+    assert sizes("#fl-studio-mode, #fl-loops li") == size_before
+    assert page.evaluate("""(() => {
+        const bottom = selector => document.querySelector(selector).getBoundingClientRect().bottom;
+        return Math.abs(bottom('#fl-tracks li:last-child') - bottom('#fl-mixer')) < 1;
+    })()""")
+    page.expect("#fl-configuration .memory h2", "el.textContent", "Запуск")
+    page.expect("#fl-loops .fl-number-field label", "el.textContent", "Номер лупа:")
+    assert page.evaluate("""(() => {
+        const loops = [...document.querySelectorAll('#fl-loops li')];
+        const sounds = [...document.querySelectorAll('#sounds .pad')];
+        return loops.every((loop, i) => loop.dataset.index === sounds[i].dataset.index
+            && loop.querySelector('input').valueAsNumber === i + 1);
+    })()""")
+    page.expect("#fl-tracks .fl-number-field label", "el.textContent", "Номер дорожки:")
+    assert len(sizes("#fl-mixer input[type=range]")) == 4
+    page.expect("#fl-mixer output", "el.textContent", "71")
+    page.change("#fl-mixer input[type=range]", 63, event="input")
+    qtbot.waitUntil(lambda: messages[-1] == (1, 80, 3))
+    page.expect("#fl-mixer output", "el.textContent", "63")
+    page.click("#fl-mixer .mute")
+    qtbot.waitUntil(lambda: messages[-1] == (1, 127, 4))
+    page.expect("#fl-mixer select", "el.options.length", 17)
+    page.change("#fl-mixer select", "0")
+    qtbot.waitUntil(lambda: mode.mixer_tracks[0] == 0)
+    mode.poll_feedback()
+    page.expect("#fl-mixer output", "el.textContent", "100")
+    page.expect("#fl-mixer .mute", "el.getAttribute('aria-pressed')", "true")
+    page.change("#fl-loops input", 17)
+    page.change("#fl-tracks input", 50)
+    qtbot.waitUntil(lambda: mode.loop_numbers[6] == 17 and mode.track_numbers[0] == 50)
+    page.change("#fl-tracks input", 129)
+    page.expect("#fl-tracks input", "el.valueAsNumber", 50)
+    page.click("#fl-studio-mode")
+    page.expect("#fl-configuration", "el.hidden", True)
+    page.click("#fl-studio-mode")
+    page.expect("#fl-configuration", "el.hidden", False)
+    page.expect("#fl-loops input", "el.valueAsNumber", 17)
+    page.expect("#fl-tracks input", "el.valueAsNumber", 50)
 
 
 @pytest.mark.parametrize("width,height", [(880, 515), (1280, 765), (1920, 1080)])

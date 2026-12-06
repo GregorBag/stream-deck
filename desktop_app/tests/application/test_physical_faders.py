@@ -1,9 +1,11 @@
 from dataclasses import replace
 
 import pytest
+from types import SimpleNamespace
 
 from application.audio.models import ChannelAudioUpdate
 from application.configuration.models import PresetConfig
+from application.fl_studio import FlStudioMode
 from panel.host.connection import PanelConnectionStatus
 from panel.host.events import MutePressed, PresetPressed
 from panel.host.protocol import PanelState
@@ -25,6 +27,31 @@ def connected_context(tmp_path, target=0.5):
 
 def volume(context):
     return context.service.stored_configuration.active.channels[0].volume
+
+
+def test_fl_studio_mode_routes_physical_input_and_can_return_to_windows(tmp_path):
+    messages = []
+    output = SimpleNamespace(
+        send_control_change=lambda controller, value, channel=0: messages.append((controller, value, channel)),
+        close=lambda: None,
+    )
+    mode = FlStudioMode(lambda: None, lambda _name: output, lambda *_: SimpleNamespace(
+        read=lambda: ((1, 0),), close=lambda: None,
+    ))
+    context = ControllerContext(tmp_path, fl_studio=mode)
+    controller = context.controller
+    controller.handle_panel_connection_status(PanelConnectionStatus("connected", "test", "Подключено"))
+    controller.handle_panel_sample(sample(0, initial=True))
+    before = context.service.stored_configuration
+    controller.set_fl_studio_enabled(True)
+    controller.handle_panel_sample(sample(1023, events=(MutePressed(0),)))
+    assert messages == [(33, track, 0) for track in range(1, 5)] + [(1, 127, 3), (1, 127, 4)]
+    assert context.service.stored_configuration == before
+
+    controller.set_fl_studio_enabled(False)
+    controller.handle_panel_sample(sample(1023, events=(MutePressed(0),)))
+    assert context.service.stored_configuration.active.channels[0].muted
+    assert len(messages) == 6
 
 
 def test_initial_state_and_motion_before_pickup_do_not_apply_audio(tmp_path):

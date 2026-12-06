@@ -67,6 +67,35 @@ COLOR_LABELS = {
     "perimeter": "Подсветка периметра",
 }
 
+FL_STUDIO_COLOR_LABELS = {
+    "fl_loop_ready": "Луп — доступен",
+    "fl_loop_selected": "Луп — выбран",
+    "fl_track_active": "Дорожка — активна",
+    "fl_channel_active": "Состояние канала — активен",
+    "fl_channel_muted": "Состояние канала — заглушён",
+    "fl_fader_pickup": "Состояние канала — ползунок не совпадает",
+    "fl_perimeter": "Периметр FL Studio",
+}
+
+
+@dataclass(frozen=True, kw_only=True)
+class FlStudioPalette:
+    fl_loop_ready: RgbColor = RgbColor(22, 85, 96)
+    fl_loop_selected: RgbColor = RgbColor(57, 217, 244)
+    fl_track_active: RgbColor = RgbColor(40, 27, 64)
+    fl_channel_active: RgbColor = RgbColor(0, 255, 0)
+    fl_channel_muted: RgbColor = RgbColor(255, 0, 0)
+    fl_fader_pickup: RgbColor = RgbColor(255, 215, 0)
+    fl_perimeter: RgbColor = RgbColor(161, 106, 255)
+
+    def __post_init__(self) -> None:
+        for name, color in self.colors().items():
+            if not isinstance(color, RgbColor):
+                raise ValueError(f"{name}: требуется цвет RGB")
+
+    def colors(self) -> dict[str, RgbColor]:
+        return {name: getattr(self, name) for name in FL_STUDIO_COLOR_LABELS}
+
 
 @dataclass(frozen=True, kw_only=True)
 class LightingPalette:
@@ -107,10 +136,13 @@ class SlotLighting:
 class LightingSettings(LightingPalette):
     brightness: float = 0.5
     slots: tuple[SlotLighting | None, ...] = (None,) * PRESET_COUNT
+    fl_studio: FlStudioPalette = FlStudioPalette()
 
     def __post_init__(self) -> None:
         super().__post_init__()
         _validate_brightness(self.brightness)
+        if not isinstance(self.fl_studio, FlStudioPalette):
+            raise ValueError("Ожидалась палитра FL Studio")
         if not isinstance(self.slots, tuple) or len(self.slots) != PRESET_COUNT or any(
             slot is not None and not isinstance(slot, SlotLighting) for slot in self.slots
         ):
@@ -126,8 +158,8 @@ class LightingSettings(LightingPalette):
         return replace(self, slots=tuple(slots))
 
 
-def _decode_colors(data: dict) -> dict[str, RgbColor]:
-    return {name: RgbColor.parse(data[name]) for name in COLOR_LABELS if name in data}
+def _decode_colors(data: dict, labels: dict[str, str] = COLOR_LABELS) -> dict[str, RgbColor]:
+    return {name: RgbColor.parse(data[name]) for name in labels if name in data}
 
 
 def _decode_slot(data: object) -> SlotLighting | None:
@@ -155,6 +187,16 @@ class LightingSettingsRepository:
             values = _decode_colors(data)
             if "brightness" in data:
                 values["brightness"] = data["brightness"]
+            if "fl_studio" in data:
+                palette = data["fl_studio"]
+                if not isinstance(palette, dict):
+                    raise ValueError("Ожидалась палитра FL Studio")
+                colors = _decode_colors(palette, FL_STUDIO_COLOR_LABELS)
+                for previous_name, name in (("fl_track_launch", "fl_track_active"),
+                                            ("fl_track_mute", "fl_channel_muted")):
+                    if name not in colors and previous_name in palette:
+                        colors[name] = RgbColor.parse(palette[previous_name])
+                values["fl_studio"] = FlStudioPalette(**colors)
             if "slots" in data:
                 if not isinstance(data["slots"], list) or len(data["slots"]) != PRESET_COUNT:
                     raise ValueError(f"Ожидались настройки для {PRESET_COUNT} слотов пресетов")
@@ -178,6 +220,7 @@ class LightingSettingsRepository:
             self._corrupt = False
         data = {"schema_version": 1, "brightness": settings.brightness}
         data.update({name: color.to_hex() for name, color in settings.colors().items()})
+        data["fl_studio"] = {name: color.to_hex() for name, color in settings.fl_studio.colors().items()}
         data["slots"] = [
             None if slot is None else {
                 "use_common": slot.use_common,

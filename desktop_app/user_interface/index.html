@@ -11,12 +11,20 @@
 <body>
   <p id="connection-error" role="alert" hidden>Не удалось подключиться к приложению</p>
   <main class="configuration-main">
-    <section><h2>Звуковые кнопки</h2><div id="sounds"></div></section>
-    <section><h2>Каналы</h2><div id="channels"></div></section>
-    <section class="memory">
-      <h2>Пресеты</h2><div id="presets"></div>
-      <button id="save" disabled>Сохранить в пресет</button>
-    </section>
+    <div id="mixer-configuration" class="configuration-mode">
+      <section class="configuration-sounds">
+        <h2>Звуковые кнопки</h2><div class="sound-scroll"><div id="sounds" class="pad-grid"></div></div>
+      </section>
+      <section class="configuration-center"><h2>Каналы</h2><div id="channels" class="strip-grid"></div></section>
+      <section class="memory"><h2>Пресеты</h2><div id="presets" class="preset-grid"></div></section>
+    </div>
+    <div id="fl-configuration" class="configuration-mode" hidden>
+      <section class="configuration-sounds"><h2>Лупы</h2><div class="sound-scroll"><ol id="fl-loops" class="pad-grid"></ol></div></section>
+      <section class="configuration-center"><h2>Микшер FL Studio</h2><p id="fl-mixer-status" role="status" hidden></p><div id="fl-mixer" class="strip-grid"></div></section>
+      <section class="memory"><h2>Запуск</h2><ol id="fl-tracks" class="preset-grid"></ol></section>
+    </div>
+    <button id="fl-studio-mode" type="button" hidden>Перейти в режим FL Studio</button>
+    <button id="save" disabled>Сохранить в пресет</button>
   </main>
   <svg width="0" height="0" aria-hidden="true" style="position:absolute">
     <defs>
@@ -25,6 +33,17 @@
     </defs>
   </svg>
 
+  <template id="fader-template">
+    <div class="fader">
+      <div class="scale" aria-hidden="true"><span>100</span><span>50</span><span>0</span></div>
+      <div class="pickup-hint" role="note" hidden>На панели <span></span></div>
+      <i class="track" aria-hidden="true"></i><i class="cap" aria-hidden="true"></i>
+      <input type="range" min="0" max="100" step="1" aria-orientation="vertical">
+    </div>
+  </template>
+  <template id="mute-template">
+    <button class="mute" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><use href="#speaker"/><path class="slash" d="m3 3 18 18"/></svg><span></span></button>
+  </template>
   <template id="channel-template">
     <article class="strip">
       <small></small><h3></h3>
@@ -34,15 +53,19 @@
       </select>
       <div class="program-row"><button class="link" data-action="application">Выбрать программу</button></div>
       <div class="reading"><output></output><span>%</span></div>
-      <div class="fader">
-        <div class="scale" aria-hidden="true"><span>100</span><span>50</span><span>0</span></div>
-        <div class="pickup-hint" role="note" hidden>На панели <span></span></div>
-        <i class="track" aria-hidden="true"></i><i class="cap" aria-hidden="true"></i>
-        <input type="range" min="0" max="100" step="1" aria-orientation="vertical">
-      </div>
       <div class="availability"></div>
-      <button class="mute" data-action="mute"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><use href="#speaker"/><path class="slash" d="m3 3 18 18"/></svg><span></span></button>
     </article>
+  </template>
+  <template id="fl-channel-template">
+    <article class="fl-strip">
+      <small></small><select></select>
+      <div class="reading"><output></output><span>%</span></div>
+    </article>
+  </template>
+  <template id="fl-number-template">
+    <li class="fl-number">
+      <div class="fl-number-field"><label></label><input type="number" min="1" step="1" required></div>
+    </li>
   </template>
   <template id="sound-template">
     <article class="pad">
