@@ -290,12 +290,12 @@ def test_stage_tracks_audio_and_emulated_pickup(qtbot, tmp_path, monkeypatch, st
         running.panel_coordinator.move_emulated_slider(0, 1023)
         browser.expect(".strip .pickup-hint", "el.innerText.replace(/\\s+/g, ' ')", "На панели 100%")
         bounds = browser.evaluate("""Object.fromEntries(
-            Object.entries({hint: '.pickup-hint', strip: '.strip', mark: '.scale span', cap: '.cap'})
+            Object.entries({hint: '.pickup-hint', strip: '.strip', mark: '.scale span', reading: '.reading'})
                 .map(([name, selector]) => [name, document.querySelector(selector).getBoundingClientRect().toJSON()])
         )""")
-        hint, strip, mark, cap = (bounds[name] for name in ("hint", "strip", "mark", "cap"))
-        assert cap["right"] <= hint["left"] <= hint["right"] <= strip["right"]
-        assert hint["y"] == mark["y"] and hint["height"] >= mark["height"]
+        hint, strip, mark, reading = (bounds[name] for name in ("hint", "strip", "mark", "reading"))
+        assert strip["left"] <= hint["left"] <= hint["right"] <= strip["right"]
+        assert reading["bottom"] <= hint["top"] <= hint["bottom"] <= mark["top"]
         running.panel_coordinator.select_port(None)
         browser.expect(".strip .pickup-hint", "el.hidden", True)
         assert not errors

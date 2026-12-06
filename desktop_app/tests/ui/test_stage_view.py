@@ -10,8 +10,8 @@ from panel.host.fader_pickup import FaderPickupStatus
 from test_main_window import CallbackRecorder, make_stored_configuration
 
 
-@pytest.mark.parametrize("width,height,lines", [(880, 515, "block"), (1091, 765, "block"), (1920, 900, "inline")])
-def test_pickup_hint_keeps_readable_text_inside_channel(qtbot, stage_browser, width, height, lines):
+@pytest.mark.parametrize("width,height", [(880, 515), (1091, 765), (1920, 900)])
+def test_pickup_hint_keeps_readable_text_inside_channel(qtbot, stage_browser, width, height):
     view = StageView(CallbackRecorder().callbacks())
     qtbot.addWidget(view.widget)
     view.render(make_stored_configuration(), pending_pickups={1: FaderPickupStatus("down", 1.0)})
@@ -19,19 +19,30 @@ def test_pickup_hint_keeps_readable_text_inside_channel(qtbot, stage_browser, wi
     view.widget.show()
     page = stage_browser(view.widget)
     page.expect(".strip:nth-child(2) .pickup-hint", "el.hidden", False)
-    assert page.element(".strip:nth-child(2) .pickup-hint", """{
+    hint = page.element(".strip:nth-child(2) .pickup-hint", """{
         const hint = el.getBoundingClientRect();
         const strip = el.closest(".strip").getBoundingClientRect();
         const css = getComputedStyle(el);
         const percent = el.querySelector("span");
         const text = document.createRange();
         text.selectNodeContents(el);
-        return css.transform === "none" && css.fontSize === "11px"
-            && hint.right <= strip.right
-            && text.getBoundingClientRect().right <= strip.right
-            && percent.textContent === "100%";
+        const ink = text.getBoundingClientRect();
+        return {fontSize: parseFloat(css.fontSize), value: percent.textContent,
+                boxLeft: hint.left, boxRight: hint.right, textLeft: ink.left, textRight: ink.right,
+                stripLeft: strip.left, stripRight: strip.right,
+                lines: new Set([...text.getClientRects()].map(rect => rect.top)).size};
     }""")
-    page.expect(".strip:nth-child(2) .pickup-hint span", "getComputedStyle(el).display", lines)
+    assert 9 <= hint["fontSize"] <= 11
+    assert hint["value"] == "100%"
+    assert min(hint["boxLeft"], hint["textLeft"]) >= hint["stripLeft"]
+    assert max(hint["boxRight"], hint["textRight"]) <= hint["stripRight"]
+    assert hint["lines"] == 1
+    page.expect('.strip[data-index="2"] .program-row .link', """{
+        const css = getComputedStyle(el);
+        const row = el.parentElement;
+        return !el.hidden && css.whiteSpace === 'nowrap' && el.scrollWidth <= el.clientWidth
+            && el.getBoundingClientRect().height <= row.getBoundingClientRect().height;
+    }""", True)
 
 
 def test_all_stage_controls_dispatch_their_own_slot(qtbot, stage_browser):
@@ -437,6 +448,36 @@ def test_stage_layout_and_external_state(qtbot, stage_browser):
     browser.expect(volume + " .mute", "el.getAttribute('aria-pressed')", "true")
     browser.expect('.pad[data-index="0"] .playing-label', "el.hidden", True)
     assert not recorder.calls
+
+
+def test_mute_keeps_fader_height_in_compact_window(qtbot, stage_browser):
+    stored = make_stored_configuration()
+    view = StageView(CallbackRecorder().callbacks())
+    qtbot.addWidget(view.widget)
+    view.widget.resize(880, 515)
+    view.widget.show()
+    page = stage_browser(view.widget)
+    strip = '.strip[data-index="1"]'
+    coords = """{
+        const bounds = selector => {
+            const rect = el.querySelector(selector).getBoundingClientRect();
+            return [rect.top, rect.height];
+        };
+        return [bounds('.fader'), bounds('.mute')];
+    }"""
+
+    def render_muted(muted):
+        channels = list(stored.active.channels)
+        channels[1] = replace(channels[1], muted=muted)
+        view.render(replace(stored, active=replace(stored.active, channels=tuple(channels))))
+        page.expect(strip + " .mute", "el.getAttribute('aria-pressed')", str(muted).lower())
+
+    render_muted(False)
+    page.expect(strip + " .mute", "el.disabled", False)
+    before = page.element(strip, coords)
+    render_muted(True)
+    assert page.element(strip, coords) == before
+    page.expect(strip + " .mute span", "el.scrollWidth <= el.clientWidth", True)
 
 
 def test_stage_drag_keeps_control_during_external_update(qtbot, stage_browser):
