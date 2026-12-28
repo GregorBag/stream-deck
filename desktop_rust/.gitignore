@@ -1,0 +1,5 @@
+/.tools/
+/target/
+/gen/
+/dist/
+/fl/banks/Stronger/*.wav
