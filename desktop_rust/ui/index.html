@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Конфигурация · DJ Poltorashka</title>
+  <link rel="stylesheet" href="styles/stage.css">
+  <link rel="stylesheet" href="styles/shell.css">
+  <link rel="stylesheet" href="styles/live.css">
+  <script defer src="scripts/live.js"></script>
+  <script defer src="scripts/shell.js"></script>
+  <script defer src="scripts/stage.js"></script>
+</head>
+<body>
+  <header>
+    <nav>
+      <button id="open" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M5 4v5m0 4v7M12 4v10m0 4v2M19 4v2m0 4v10M2 9h6v4H2ZM9 14h6v4H9ZM16 6h6v4h-6Z"/></svg>Конфигурация</button>
+      <button id="fl" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg>FL Studio</button>
+      <button id="settings" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="m9 3 6 0 1 3 3 1 2 5-2 5-3 1-1 3H9l-1-3-3-1-2-5 2-5 3-1Z"/><circle cx="12" cy="12" r="3"/></svg>Настройки</button>
+    </nav>
+    <span id="connection">Панель не подключена</span>
+  </header>
+  <iframe id="preferences" title="Настройки" hidden></iframe>
+  <p id="connection-error" role="alert" hidden>Не удалось подключиться к приложению</p>
+  <main id="live" hidden>
+    <div class="live-tools">
+      <strong id="live-title">Performance Mode</strong>
+      <span id="tempo">130 BPM</span><span>4/4</span>
+      <button id="fl-play">▶ Пуск</button><button id="fl-stop">■ Стоп</button><button id="fl-rec">● Запись</button>
+      <div class="live-set">
+        <label for="fl-set">Набор</label>
+        <select id="fl-set"></select>
+        <button id="fl-project">Открыть проект ↗</button>
+      </div>
+    </div>
+    <div id="fl-sections" class="live-row" hidden>
+      <strong>Секции</strong>
+      <span id="fl-count"></span>
+    </div>
+    <div id="banks"></div>
+    <div class="live-help"><span id="fl-hint">Выберите банк справа на панели, затем нажмите пэд. Повторное нажатие остановит луп со следующего такта.</span>
+      <span><i></i> Играет　<i></i> В очереди　<i></i> Остановка</span>
+    </div>
+    <div class="live-tools" id="midi-tools">
+      <label>В FL <select id="fl-output"></select></label>
+      <label>Из FL <select id="fl-input"></select></label>
+      <button id="fl-refresh">Обновить порты</button>
+      <button id="fl-help" aria-expanded="false">Как подключить</button>
+    </div>
+    <div id="midi-help" hidden>
+      <button id="fl-install">Установить скрипт FL</button>
+      <ol>
+        <li>Установите скрипт и перезапустите FL Studio. В loopMIDI создайте порты <b>DJ To FL</b> и <b>DJ From FL</b>. Обновите порты здесь.</li>
+        <li>В FL нажмите F10 → MIDI. В Input включите <b>DJ To FL</b>, выберите контроллер <b>DJ Poltorashka</b> и Port 42. В Output выберите <b>DJ From FL</b> и тот же Port 42.</li>
+        <li>Выберите набор и нажмите «Открыть проект». Пэды следуют за открытым проектом FL. Если FL уже запущена, сохраните изменения перед сменой проекта.</li>
+      </ol>
+    </div>
+  </main>
+  <main class="configuration-main">
+    <div id="mixer-configuration" class="configuration-mode">
+      <section class="configuration-sounds">
+        <h2>Звуковые кнопки</h2><div class="sound-scroll"><div id="sounds" class="pad-grid"></div></div>
+      </section>
+      <section class="configuration-center"><h2>Каналы</h2><div id="channels" class="strip-grid"></div></section>
+      <section class="memory"><h2>Пресеты</h2><div id="presets" class="preset-grid"></div></section>
+    </div>
+    <button id="save" disabled>Сохранить в пресет</button>
+  </main>
+  <svg width="0" height="0" aria-hidden="true" style="position:absolute">
+    <defs>
+      <g id="speaker"><path d="M4 9h4l5-4v14l-5-4H4Z M17 8q5 4 0 8"/></g>
+      <g id="mic"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M6 10v2a6 6 0 0 0 12 0v-2m-6 8v3m-4 0h8"/></g>
+    </defs>
+  </svg>
+
+  <template id="fader-template">
+    <div class="fader">
+      <div class="scale" aria-hidden="true"><span>100</span><span>50</span><span>0</span></div>
+      <i class="track" aria-hidden="true"></i><i class="cap" aria-hidden="true"></i>
+      <input type="range" min="0" max="100" step="1" aria-orientation="vertical">
+    </div>
+  </template>
+  <template id="mute-template">
+    <button class="mute" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><use href="#speaker"/><path class="slash" d="m3 3 18 18"/></svg><span></span></button>
+  </template>
+  <template id="channel-template">
+    <article class="strip">
+      <small></small><h3></h3>
+      <select aria-label="Назначение канала">
+        <option value="unassigned">Не назначен</option><option value="master">Общая громкость</option>
+        <option value="application">Программа</option><option value="microphone">Микрофон</option>
+      </select>
+      <div class="program-row"><button class="link" data-action="application">Выбрать программу</button></div>
+      <div class="reading"><output></output><span>%</span></div>
+      <div class="availability"></div>
+    </article>
+  </template>
+  <template id="sound-template">
+    <article class="pad">
+      <div class="pad-head"><small></small><span class="playing-label" hidden><span class="status-dot" hidden aria-hidden="true"></span><span class="long-label">Воспроизводится</span><span class="short-label">Играет</span></span></div>
+      <button class="sound-name"><span class="sound-title"></span></button>
+      <div class="actions">
+        <select class="sound-assignment">
+          <option value="" disabled selected hidden>Добавить</option>
+          <option value="sound">Звук из файла</option>
+          <option value="effect">Эффект голоса</option>
+          <option value="play_pause">Пуск / пауза</option>
+        </select>
+        <button data-action="clear">×</button>
+      </div>
+    </article>
+  </template>
+  <template id="preset-template">
+    <article class="preset">
+      <div class="preset-head"><small></small><span class="active-mark" hidden><span class="status-dot" aria-hidden="true"></span>Активен</span></div>
+      <h3></h3><div class="summary"></div>
+      <div class="actions"><button data-action="load">Загрузить</button><button data-action="edit">✎</button></div>
+    </article>
+  </template>
+</body>
+</html>

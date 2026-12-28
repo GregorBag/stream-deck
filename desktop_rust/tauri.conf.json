@@ -1,0 +1,22 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "DJ Poltorashka",
+  "version": "0.3.6",
+  "identifier": "com.djpoltorashka.desktop",
+  "build": { "frontendDist": "ui" },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [{
+      "title": "DJ Poltorashka", "width": 1280, "height": 820,
+      "minWidth": 880, "minHeight": 570, "visible": false,
+      "backgroundColor": "#15181e"
+    }, {
+      "label": "tray", "url": "tray.html", "title": "DJ Poltorashka",
+      "width": 220, "height": 180, "visible": false, "resizable": false,
+      "transparent": true, "decorations": false, "shadow": false,
+      "alwaysOnTop": true, "skipTaskbar": true
+    }],
+    "security": {"csp": "default-src 'self'; connect-src ipc: http://ipc.localhost; img-src 'self' data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'"}
+  },
+  "bundle": { "active": true, "targets": ["nsis"], "icon": ["icons/icon.ico"] }
+}
