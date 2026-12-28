@@ -4,17 +4,6 @@
 
 ![Демонстрация устройства](assets/banner.jpg)
 
-## Скачать DJ Poltorashka для Windows 10/11 x64
-
-| Установщик 0.3.6 | Когда выбрать |
-|---|---|
-| [**Только приложение**](https://github.com/GregorBag/stream-deck/releases/download/v0.3.6/DJ-Poltorashka-Setup.exe) | Для микшера, подсветки и звуковых кнопок. Подходит и для обновления. |
-| [**Приложение + loopMIDI + VB-CABLE**](https://github.com/GregorBag/stream-deck/releases/download/v0.3.6/DJ-Poltorashka-Setup-Full.exe) | Для связи с FL Studio через loopMIDI и передачи голоса и звуков в чат через VB-CABLE. |
-
-Полный установщик скачивает выбранные компоненты с сайтов разработчиков. Для них нужны интернет и права администратора. После установки VB-CABLE перезагрузите Windows.
-
-Обе версии содержат [банки FL Studio](desktop_rust/fl/banks/) Live и «Фонотека» по 32 лупа. [Настройка приложения](desktop_rust/README.md) · [Подключение FL Studio](desktop_rust/fl/README.md) · [Релиз и контрольные суммы](https://github.com/GregorBag/stream-deck/releases/tag/v0.3.6)
-
 ## Возможности
 
 * Четыре ползунка управляют громкостью четырёх каналов. У каждого канала есть своя клавиша отключения звука.
@@ -42,6 +31,17 @@
 * [Электроника](hardware/) — электрическая схема платы.
 * [Приложение для Windows на Rust и Tauri](desktop_rust/README.md) — подключение панели с прошивкой `sound_buttons`, настройка профилей и сборка установщиков.
 * [Руководство по Python-приложению](desktop_app/README.md) — запуск, прошивка микроконтроллера и настройка панели.
+
+## Скачать DJ Poltorashka для Windows 10/11 x64
+
+| Установщик 0.3.6 | Когда выбрать |
+|---|---|
+| [**Только приложение**](https://github.com/GregorBag/stream-deck/releases/download/v0.3.6/DJ-Poltorashka-Setup.exe) | Для микшера, подсветки и звуковых кнопок. Подходит и для обновления. |
+| [**Приложение + loopMIDI + VB-CABLE**](https://github.com/GregorBag/stream-deck/releases/download/v0.3.6/DJ-Poltorashka-Setup-Full.exe) | Для связи с FL Studio через loopMIDI и передачи голоса и звуков в чат через VB-CABLE. |
+
+Полный установщик скачивает выбранные компоненты с сайтов разработчиков. Для них нужны интернет и права администратора. После установки VB-CABLE перезагрузите Windows.
+
+Обе версии содержат [банки FL Studio](desktop_rust/fl/banks/) Live и «Фонотека» по 32 лупа. [Настройка приложения](desktop_rust/README.md) · [Подключение FL Studio](desktop_rust/fl/README.md) · [Релиз и контрольные суммы](https://github.com/GregorBag/stream-deck/releases/tag/v0.3.6)
 
 ## Элементная база
 
