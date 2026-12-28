@@ -9,3 +9,5 @@ __pycache__/
 .pytest_cache/
 *.py[cod]
 *.egg-info/
+/leaflets/
+/Stronger \[Stems\]/

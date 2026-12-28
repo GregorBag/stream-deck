@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="ru" class="settings-page"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Настройки · DJ Poltorashka</title><link rel="stylesheet" href="styles/stage.css"><link rel="stylesheet" href="styles/panel.css">
+<script defer src="scripts/slider.js"></script><script defer src="scripts/settings.js"></script></head>
+<body class="settings"><main>
+<section id="connection"><h2>Подключение панели</h2><div class="row"><span id="port-caption">Порт</span><span><select id="port" aria-labelledby="port-caption"></select></span></div>
+<div class="row"><p id="panel-status" role="status"></p><div class="actions"><button id="refresh">Обновить</button><button id="connect">Подключить</button><button id="disconnect">Отключить</button></div></div></section>
+<section id="routing"><h2>Виртуальный микрофон</h2>
+<div class="row"><span id="input_device-caption">Физический микрофон</span><span><select id="input_device" aria-labelledby="input_device-caption"></select></span></div>
+<div class="row"><span id="monitor_device-caption">Мониторинг звуков</span><span><select id="monitor_device" aria-labelledby="monitor_device-caption"></select></span></div>
+<div class="row"><span id="microphone_gain-caption">Громкость микрофона</span><span><input type="range" class="horizontal-slider" id="microphone_gain" min="0" max="100" aria-labelledby="microphone_gain-caption"> <output for="microphone_gain"></output></span></div>
+<div class="row"><span id="sound_gain-caption">Громкость звуков</span><span><input type="range" class="horizontal-slider" id="sound_gain" min="0" max="100" aria-labelledby="sound_gain-caption"> <output for="sound_gain"></output></span></div>
+<p id="microphone-status" role="status"></p></section>
+<section id="lighting"><h2>Подсветка панели</h2>
+<div class="row"><span id="brightness-caption">Общая яркость</span>
+<div class="brightness-controls"><input type="range" class="horizontal-slider" id="brightness" min="0" max="50" aria-labelledby="brightness-caption">
+<output for="brightness"></output>
+<button type="button" id="brightness-lock" aria-pressed="false" aria-label="Яркость до 100%">
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+    <circle cx="12" cy="12" r="4"/>
+    <path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/>
+  </svg>
+</button></div></div>
+<div id="lighting-palette-row" class="row lighting-palette-row"><span id="lighting-slot-caption">Палитра</span>
+<span><select id="lighting_slot" aria-labelledby="lighting-slot-caption"></select></span></div>
+<label id="lighting-use-common-label" hidden><input type="checkbox" id="lighting_use_common"> Использовать общую палитру</label>
+<div id="palette" role="group" aria-label="Цвета подсветки"></div>
+<div class="color-group perimeter-group">
+  <h4 id="perimeter-caption">Периметр</h4>
+  <div class="perimeter-editor">
+    <div class="perimeter-controls">
+      <select id="perimeter_mode" aria-labelledby="perimeter-caption">
+        <option value="static">Постоянный свет</option>
+        <option value="pulse">Пульсация</option>
+        <option value="garland">Гирлянда</option>
+        <option value="chase">Бегущий огонёк</option>
+        <option value="spectrum">Перелив цветов</option>
+        <option value="twin">Встречные огни</option>
+        <option value="sparks">Искры</option>
+      </select>
+      <div id="perimeter-colors" class="colors"></div>
+      <div id="speed-row" hidden>
+        <label for="perimeter_speed">Скорость</label>
+        <input type="range" class="horizontal-slider" id="perimeter_speed" min="1" max="10" step="1">
+        <output for="perimeter_speed"></output>
+      </div>
+    </div>
+    <div id="perimeter-preview" aria-label="Предпросмотр подсветки периметра" role="img">
+      <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+    </div>
+  </div>
+</div>
+</section>
+<section id="calibration" hidden><h2>Калибровка ползунков</h2>
+<p id="calibration-instructions" hidden></p>
+<div class="actions">
+  <button type="button" id="calibration-action" disabled>Начать калибровку</button>
+  <button type="button" id="calibration-cancel" hidden>Отмена</button>
+</div>
+<p id="calibration-status" role="status" hidden></p>
+</section>
+<section id="startup"><h2>Автозапуск</h2><label><input id="autostart" type="checkbox"> Запускать вместе с Windows</label></section>
+<p class="credits">VB-CABLE · VB-Audio · www.vb-cable.com · Donationware. Вы можете поддержать разработчика пожертвованием.</p></main></body></html>
